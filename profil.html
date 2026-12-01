@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil Perusahaan - ReUse Market</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-full flex flex-col justify-between selection:bg-brand-500 selection:text-white">
+
+    <!-- HEADER / NAVBAR -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <!-- Logo & Brand -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="location.href='index.html'">
+                    <div class="w-11 h-11 bg-brand-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-brand-500/25">
+                        <i data-lucide="recycle" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-extrabold tracking-tight text-slate-900">ReUse Market</span>
+                        <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Company Profile</p>
+                    </div>
+                </div>
+
+                <!-- Nav Menu (Sesuai Referensi Gambar) -->
+                <nav class="hidden md:flex items-center space-x-8 text-sm font-semibold text-slate-600">
+                    <a href="#home" class="hover:text-brand-600 transition-colors">Home</a>
+                    <a href="#profil" class="hover:text-brand-600 transition-colors">Profil</a>
+                    <a href="#tim" class="hover:text-brand-600 transition-colors">Tim Kami</a>
+                    <a href="#kontak" class="hover:text-brand-600 transition-colors">Kontak</a>
+                </nav>
+
+                <!-- Action Button -->
+                <div>
+                    <a href="index.html" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-full shadow-lg shadow-brand-500/25 transition-all flex items-center gap-2">
+                        <span>Buka Aplikasi</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow">
+        
+        <!-- HERO SECTION (Sesuai Referensi Tampilan PT Maju Mundur) -->
+        <section id="home" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                
+                <!-- Left Text Column -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-brand-50 border border-brand-200 text-brand-700 rounded-full text-xs font-bold shadow-sm">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        Inovasi Ekonomi Sirkular Masa Depan
+                    </div>
+                    
+                    <h1 class="text-4xl sm:text-6xl font-black text-slate-900 tracking-tight leading-tight">
+                        Solusi Jual Beli Terdepan untuk <span class="text-brand-600">Akselerasi Barang Bekas</span> Berkualitas
+                    </h1>
+                    
+                    <p class="text-slate-600 text-base sm:text-lg leading-relaxed font-normal">
+                        Kami merancang, mengembangkan, dan mentransformasi ekosistem perdagangan barang pre-loved dengan pendekatan modern, efisien, transparan, dan ramah lingkungan.
+                    </p>
+
+                    <div class="flex flex-wrap gap-4 pt-4">
+                        <a href="#profil" class="px-8 py-4 bg-brand-600 hover:bg-brand-700 text-white font-extrabold rounded-2xl shadow-xl shadow-brand-500/30 transition-all flex items-center gap-2 text-sm">
+                            Pelajari Lebih Lanjut
+                        </a>
+                        <a href="#kontak" class="px-8 py-4 bg-white hover:bg-slate-100 text-slate-700 font-bold rounded-2xl border border-slate-300 transition-all text-sm shadow-sm">
+                            Hubungi Kami
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Right Graphic / Illustration Card (Gaya Dashboard Ilustrasi) -->
+                <div class="lg:col-span-5">
+                    <div class="bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-2xl border border-slate-800 relative overflow-hidden group">
+                        <div class="flex items-center justify-between pb-6 border-b border-slate-800">
+                            <div class="flex gap-2">
+                                <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+                                <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                                <span class="w-3 h-3 rounded-full bg-brand-500 inline-block"></span>
+                            </div>
+                            <span class="text-[10px] font-mono text-slate-400">ReUse-System.io</span>
+                        </div>
+
+                        <div class="py-8 space-y-6">
+                            <div class="flex items-end gap-3 h-36 pt-4 px-2 bg-slate-950/60 rounded-2xl border border-slate-800/80">
+                                <div class="w-1/4 bg-brand-600/40 h-16 rounded-t-xl"></div>
+                                <div class="w-1/4 bg-brand-500 h-28 rounded-t-xl flex items-center justify-center text-slate-950 font-bold text-xs shadow-lg">94%</div>
+                                <div class="w-1/4 bg-brand-600 h-20 rounded-t-xl"></div>
+                                <div class="w-1/4 bg-brand-700 h-32 rounded-t-xl"></div>
+                            </div>
+                            <div class="bg-slate-800/60 p-4 rounded-2xl border border-slate-700/50 flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-brand-500/20 text-brand-400 flex items-center justify-center font-bold">
+                                        <i data-lucide="trending-up" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs text-slate-400 font-medium">Transaksi Sukses</p>
+                                        <p class="text-sm font-bold text-white">12,450+ Barang</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold text-brand-400 bg-brand-500/10 px-2.5 py-1 rounded-full">+18.2%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- TENTANG / PROFIL PERUSAHAAN -->
+        <section id="profil" class="bg-white py-20 border-t border-slate-200/80">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+                <div class="text-center max-w-2xl mx-auto space-y-3">
+                    <span class="text-xs font-bold uppercase tracking-widest text-brand-600">Tentang Perusahaan</span>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900">Misi & Visi ReUse Market</h2>
+                    <p class="text-sm text-slate-500">Membangun masa depan berkelanjutan melalui platform jual beli barang bekas terpercaya.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="bg-slate-50 p-8 rounded-3xl border border-slate-200/80 space-y-4 hover:shadow-xl transition-all">
+                        <div class="w-12 h-12 bg-brand-100 text-brand-700 rounded-2xl flex items-center justify-center font-bold">
+                            <i data-lucide="shield-check" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900">Terpercaya & Aman</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">Setiap akun penjual dan barang yang terdaftar diverifikasi secara ketat untuk menjamin kualitas terbaik bagi pembeli.</p>
+                    </div>
+
+                    <div class="bg-slate-50 p-8 rounded-3xl border border-slate-200/80 space-y-4 hover:shadow-xl transition-all">
+                        <div class="w-12 h-12 bg-brand-100 text-brand-700 rounded-2xl flex items-center justify-center font-bold">
+                            <i data-lucide="truck" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900">Ongkir Transparan</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">Sistem perhitungan jarak otomatis (Gratis 3 km pertama) memberikan kemudahan dan kejelasan biaya kirim.</p>
+                    </div>
+
+                    <div class="bg-slate-50 p-8 rounded-3xl border border-slate-200/80 space-y-4 hover:shadow-xl transition-all">
+                        <div class="w-12 h-12 bg-brand-100 text-brand-700 rounded-2xl flex items-center justify-center font-bold">
+                            <i data-lucide="leaf" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900">Ramah Lingkungan</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">Mengurangi limbah rumah tangga dan elektronik dengan memperpanjang siklus hidup produk berkualitas.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TIM KAMI -->
+        <section id="tim" class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div class="text-center max-w-2xl mx-auto space-y-3">
+                <span class="text-xs font-bold uppercase tracking-widest text-brand-600">Tim Profesional</span>
+                <h2 class="text-3xl font-extrabold text-slate-900">Dibalik Layar ReUse Market</h2>
+                <p class="text-sm text-slate-500">Orang-orang hebat yang berdedikasi membangun platform inovatif ini.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+                <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm text-center space-y-4">
+                    <div class="w-24 h-24 bg-slate-200 rounded-2xl mx-auto overflow-hidden">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80" alt="Team" class="w-full h-full object-cover">
+                    </div>
+                    <div>
+                        <h4 class="font-extrabold text-slate-900 text-base">Siti Rahma, S.Kom</h4>
+                        <p class="text-xs text-brand-700 font-bold mt-0.5">Chief Executive Officer (CEO)</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm text-center space-y-4">
+                    <div class="w-24 h-24 bg-slate-200 rounded-2xl mx-auto overflow-hidden">
+                        <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80" alt="Team" class="w-full h-full object-cover">
+                    </div>
+                    <div>
+                        <h4 class="font-extrabold text-slate-900 text-base">Budi Santoso, M.T</h4>
+                        <p class="text-xs text-brand-700 font-bold mt-0.5">Lead System Architect</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm text-center space-y-4">
+                    <div class="w-24 h-24 bg-slate-200 rounded-2xl mx-auto overflow-hidden">
+                        <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300&auto=format&fit=crop&q=80" alt="Team" class="w-full h-full object-cover">
+                    </div>
+                    <div>
+                        <h4 class="font-extrabold text-slate-900 text-base">Dewi Lestari</h4>
+                        <p class="text-xs text-brand-700 font-bold mt-0.5">Head of Customer Relations</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- KONTAK -->
+        <section id="kontak" class="bg-slate-900 text-white py-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                <div class="space-y-6">
+                    <span class="text-xs font-bold uppercase tracking-widest text-brand-400">Hubungi Kami</span>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Siap Bergabung dengan Ekosistem ReUse Market?</h2>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        Punya pertanyaan seputar cara daftar toko, kerja sama, atau sistem pengiriman? Tim Call Center kami siap membantu Anda 24/7.
+                    </p>
+                    <div class="space-y-3 text-xs text-slate-300">
+                        <p class="flex items-center gap-3"><i data-lucide="mail" class="w-4 h-4 text-brand-400"></i> support@reusemarket.com</p>
+                        <p class="flex items-center gap-3"><i data-lucide="phone" class="w-4 h-4 text-brand-400"></i> 0800-1234-5678 (Call Center)</p>
+                        <p class="flex items-center gap-3"><i data-lucide="map-pin" class="w-4 h-4 text-brand-400"></i> Jl. Merdeka No. 12, Jakarta Pusat</p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800 p-8 rounded-3xl border border-slate-700 shadow-xl space-y-4">
+                    <h3 class="text-lg font-bold text-white">Kirim Pesan Cepat</h3>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Nama Lengkap</label>
+                        <input type="text" placeholder="Masukkan nama Anda..." class="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Email / No. HP</label>
+                        <input type="text" placeholder="email atau no hp..." class="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Pesan</label>
+                        <textarea rows="3" placeholder="Tulis pesan Anda..." class="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                    </div>
+                    <button onclick="alert('Pesan berhasil terkirim! Tim kami akan segera menghubungi Anda.')" class="w-full py-3.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-extrabold rounded-xl text-xs transition-colors shadow-lg">
+                        Kirim Pesan
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
+        <p>© 2026 ReUse Market Inc. All rights reserved. | <a href="index.html" class="text-brand-600 font-bold hover:underline">Kembali ke Aplikasi Utama</a></p>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>

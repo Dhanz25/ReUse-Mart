@@ -1,0 +1,10 @@
+{
+  "appName": "ReUse Market",
+  "adminEmail": "admin@reusemarket.id",
+  "ongkirPerKm": 3000,
+  "freeKm": 3,
+  "requireEmailVerification": true,
+  "manualSellerApproval": true,
+  "maintenanceMode": false,
+  "maintenanceMessage": "Platform sedang dalam pemeliharaan sistem terjadwal. Kami akan segera kembali melayani Anda."
+}
