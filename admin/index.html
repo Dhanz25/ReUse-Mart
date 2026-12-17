@@ -729,6 +729,19 @@ function formatDate(dStr) {
     return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function resolveAdminImageUrl(imgPath) {
+    const raw = String(imgPath || '').trim() || 'assets/prod_kursi.jpg';
+    if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+    const clean = raw.replace(/^\/+/, '');
+    if (window.location.protocol === 'file:') {
+        return '../' + (clean.startsWith('uploads/') ? 'public/' + clean : clean);
+    }
+    if (window.location.port === '3000') {
+        return '/' + clean;
+    }
+    return 'http://127.0.0.1:3000/' + clean;
+}
+
 async function apiRequest(path, options) {
     options = options || {};
     const fetchOpts = {
@@ -852,6 +865,9 @@ async function loadDashboard(showToastOnSuccess) {
     if (icon) icon.classList.add('animate-spin');
     try {
         const res = await apiRequest('/admin/dashboard');
+        if (!res || res.status !== 'success') {
+            throw new Error('Respons dashboard tidak valid. Pastikan API Gateway berjalan di port 3000 (npm run services / npm run dev).');
+        }
         usersData = res.users || [];
         sellersData = res.sellers || [];
         productsData = res.products || [];
@@ -903,7 +919,7 @@ function updateNavCounts() {
     document.getElementById('nav-sellers-count').textContent = sellersData.length;
     document.getElementById('nav-products-count').textContent = productsData.length;
     const openCount = ordersData.filter(function (o) {
-        return !['Selesai', 'Pesanan Selesai', 'Dibatalkan'].includes(o.status);
+        return !['Selesai', 'Pesanan Selesai', 'Dibatalkan'].includes(o.status_pesanan);
     }).length;
     document.getElementById('nav-orders-count').textContent = openCount;
 
@@ -916,7 +932,7 @@ function updateNavCounts() {
     document.getElementById('kpi-orders-sub').textContent = openCount + ' aktif';
     document.getElementById('kpi-revenue-val').textContent = formatCompactRp(k.totalRevenue || 0);
     document.getElementById('kpi-rev-sub').textContent = (k.completedOrders || 0) + ' selesai';
-    document.getElementById('kpi-outofstock-val').textContent = productsData.filter(function (p) { return Number(p.is_sold_out) === 1; }).length;
+    document.getElementById('kpi-outofstock-val').textContent = productsData.filter(function (p) { return Number(p.terjual) === 1; }).length;
 }
 
 // ====== USERS ======
@@ -961,7 +977,7 @@ function renderUsers() {
                 '<td class="text-xs text-slate-300">' + escapeHtml(u.no_hp || '-') + '</td>' +
                 '<td class="text-xs text-slate-300 max-w-[200px]"><p class="font-medium text-white">' + escapeHtml(u.kota || '-') + '</p><p class="text-[11px] text-slate-500 truncate">' + escapeHtml(u.alamat || '-') + '</p></td>' +
                 '<td class="text-xs text-slate-400">' + Number(u.product_count || 0) + ' produk • ' + Number(u.order_count || 0) + ' pesanan</td>' +
-                '<td><div class="flex items-center gap-2"><button class="btn-action" title="Edit" onclick="openUserModal(' + u.id_user + ')"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button class="btn-action danger" title="Hapus" onclick="deleteUser(' + u.id_user + ')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div></td>' +
+                '<td><div class="flex items-center gap-2"><button class="btn-action" title="Edit" onclick="openUserModal(' + u.id_pengguna + ')"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button class="btn-action danger" title="Hapus" onclick="deleteUser(' + u.id_pengguna + ')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div></td>' +
                 '</tr>';
         }).join('');
     }
@@ -1001,7 +1017,7 @@ function openUserModal(id) {
     document.getElementById('um-password').value = '';
 
     if (id) {
-        const u = usersData.find(function (x) { return Number(x.id_user) === Number(id); });
+        const u = usersData.find(function (x) { return Number(x.id_pengguna) === Number(id); });
         if (u) {
             document.getElementById('um-name').value = u.nama || '';
             document.getElementById('um-email').value = u.email || '';
@@ -1048,7 +1064,7 @@ async function saveUser() {
 }
 
 function deleteUser(id) {
-    const u = usersData.find(function (x) { return Number(x.id_user) === Number(id); });
+    const u = usersData.find(function (x) { return Number(x.id_pengguna) === Number(id); });
     if (!u) return;
     showConfirm('Hapus Pengguna?', 'Hapus "' + u.nama + '" dari sistem?', 'Hapus', 'bg-red-600 hover:bg-red-700', async function () {
         try {
@@ -1066,8 +1082,8 @@ function renderSellers() {
     const sf = document.getElementById('seller-status-filter')?.value || '';
     const q = (document.getElementById('seller-search')?.value || '').toLowerCase();
     const list = sellersData.filter(function (s) {
-        const ms = sf === '' || String(Number(s.verified)) === sf;
-        const mq = !q || (s.seller_name || '').toLowerCase().includes(q) || (s.owner_name || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q);
+        const ms = sf === '' || String(Number(s.terverifikasi)) === sf;
+        const mq = !q || (s.nama_penjual || '').toLowerCase().includes(q) || (s.owner_name || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q);
         return ms && mq;
     });
 
@@ -1078,7 +1094,7 @@ function renderSellers() {
     }
 
     tbody.innerHTML = list.map(function (s, i) {
-        const isVerified = Number(s.verified) === 1;
+        const isVerified = Number(s.terverifikasi) === 1;
         const verBadge = isVerified
             ? '<span class="badge badge-green">Terverifikasi</span>'
             : '<span class="badge badge-amber">Belum Verifikasi</span>';
@@ -1087,43 +1103,47 @@ function renderSellers() {
         const sellTypes = (s.sell_types || 'mandiri').split(',').map(function (t) {
             return t === 'titip_jual' ? 'Titip Jual' : 'Mandiri';
         }).join(', ');
-        const safeNameAttr = escapeHtml(s.seller_name);
+        const safeNameAttr = escapeHtml(s.nama_penjual);
+
+        const payoutInfo = (s.provider_pencairan && s.nomor_rekening)
+            ? '<p class="text-[10px] text-brand-400 mt-0.5 font-mono">' + escapeHtml(s.provider_pencairan) + ' • ' + escapeHtml(s.nomor_rekening) + '</p>'
+            : '<p class="text-[10px] text-slate-500 mt-0.5">Rekening belum diisi</p>';
 
         return '<tr>' +
             '<td class="text-slate-500 text-xs">' + (i + 1) + '</td>' +
-            '<td><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 flex items-center justify-center text-white text-xs font-bold shrink-0">' + escapeHtml((s.seller_name || '?').charAt(0).toUpperCase()) + '</div><div><p class="text-xs font-semibold text-white">' + escapeHtml(s.seller_name) + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(s.city || '-') + '</p></div></div></td>' +
-            '<td><p class="text-xs text-slate-200 font-medium">' + escapeHtml(s.owner_name) + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(s.email) + '</p></td>' +
+            '<td><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 flex items-center justify-center text-white text-xs font-bold shrink-0">' + escapeHtml((s.nama_penjual || '?').charAt(0).toUpperCase()) + '</div><div><p class="text-xs font-semibold text-white">' + escapeHtml(s.nama_penjual) + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(s.kota || '-') + '</p></div></div></td>' +
+            '<td><p class="text-xs text-slate-200 font-medium">' + escapeHtml(s.owner_name) + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(s.email) + '</p>' + payoutInfo + '</td>' +
             '<td class="text-xs text-center text-slate-300">' + Number(s.active_products || 0) + ' / ' + Number(s.total_products || 0) + '</td>' +
             '<td class="text-xs font-semibold text-brand-400">' + formatRp(s.total_sales || 0) + '</td>' +
             '<td class="text-xs text-slate-300">' + escapeHtml(sellTypes) + '</td>' +
             '<td>' + verBadge + '</td>' +
             '<td><div class="flex items-center gap-2">' +
-                '<button class="btn-action" title="' + verBtnTitle + '" data-id-user="' + s.id_user + '" data-seller-name="' + safeNameAttr + '" data-next-val="' + (isVerified ? 0 : 1) + '" onclick="toggleVerifySeller(this.dataset.idUser, this.dataset.sellerName, Number(this.dataset.nextVal))"><i data-lucide="' + verBtnIcon + '" class="w-3.5 h-3.5 ' + (isVerified ? 'text-amber-400' : 'text-brand-400') + '"></i></button>' +
-                '<button class="btn-action" title="Edit Penjual" data-id-user="' + s.id_user + '" data-seller-name="' + safeNameAttr + '" onclick="openSellerModal(this.dataset.idUser, this.dataset.sellerName)"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>' +
+                '<button class="btn-action" title="' + verBtnTitle + '" data-id-pengguna="' + s.id_pengguna + '" data-seller-name="' + safeNameAttr + '" data-next-val="' + (isVerified ? 0 : 1) + '" onclick="toggleVerifySeller(this.dataset.idPengguna, this.dataset.sellerName, Number(this.dataset.nextVal))"><i data-lucide="' + verBtnIcon + '" class="w-3.5 h-3.5 ' + (isVerified ? 'text-amber-400' : 'text-brand-400') + '"></i></button>' +
+                '<button class="btn-action" title="Edit Penjual" data-id-pengguna="' + s.id_pengguna + '" data-seller-name="' + safeNameAttr + '" onclick="openSellerModal(this.dataset.idPengguna, this.dataset.sellerName)"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>' +
             '</div></td>' +
             '</tr>';
     }).join('');
     lucide.createIcons();
 }
 
-function openSellerModal(idUser, sellerName) {
-    idUser = idUser || null;
-    document.getElementById('seller-modal-title').textContent = idUser ? 'Edit Penjual' : 'Tambah Penjual Baru';
-    document.getElementById('seller-modal-id').value = idUser || '';
+function openSellerModal(idPengguna, sellerName) {
+    idPengguna = idPengguna || null;
+    document.getElementById('seller-modal-title').textContent = idPengguna ? 'Edit Penjual' : 'Tambah Penjual Baru';
+    document.getElementById('seller-modal-id').value = idPengguna || '';
     document.getElementById('seller-modal-old-name').value = sellerName || '';
-    document.getElementById('sm-create-user-fields').classList.toggle('hidden', Boolean(idUser));
-    document.getElementById('sm-initial-product-fields').classList.toggle('hidden', Boolean(idUser));
+    document.getElementById('sm-create-user-fields').classList.toggle('hidden', Boolean(idPengguna));
+    document.getElementById('sm-initial-product-fields').classList.toggle('hidden', Boolean(idPengguna));
 
-    if (idUser) {
+    if (idPengguna) {
         const s = sellersData.find(function (x) {
-            return Number(x.id_user) === Number(idUser) && (!sellerName || x.seller_name === sellerName);
+            return Number(x.id_pengguna) === Number(idPengguna) && (!sellerName || x.nama_penjual === sellerName);
         });
         if (s) {
-            document.getElementById('sm-storename').value = s.seller_name || '';
+            document.getElementById('sm-storename').value = s.nama_penjual || '';
             document.getElementById('sm-owner').value = s.owner_name || '';
             document.getElementById('sm-phone').value = s.no_hp || '';
-            document.getElementById('sm-city').value = s.city || '';
-            document.getElementById('sm-verified').value = Number(s.verified) ? '1' : '0';
+            document.getElementById('sm-city').value = s.kota || '';
+            document.getElementById('sm-verified').value = Number(s.terverifikasi) ? '1' : '0';
         }
     } else {
         ['sm-storename', 'sm-owner', 'sm-email', 'sm-password', 'sm-phone', 'sm-city', 'sm-prod-title', 'sm-prod-price'].forEach(function (fid) {
@@ -1152,7 +1172,7 @@ async function saveSeller() {
         if (editId) {
             await apiRequest('/sellers/' + editId, {
                 method: 'PUT',
-                body: { seller_name: sellerName, old_seller_name: oldSellerName, owner_name: ownerName, no_hp: phone, city: city, verified: verified }
+                body: { nama_penjual: sellerName, old_nama_penjual: oldSellerName, owner_name: ownerName, no_hp: phone, kota: city, terverifikasi: verified }
             });
             adminToast('Toko "' + sellerName + '" berhasil diperbarui!', 'check-circle');
         } else {
@@ -1169,16 +1189,16 @@ async function saveSeller() {
             await apiRequest('/sellers', {
                 method: 'POST',
                 body: {
-                    seller_name: sellerName,
+                    nama_penjual: sellerName,
                     owner_name: ownerName,
                     email: email,
                     password: password,
                     no_hp: phone,
-                    city: city,
-                    verified: verified,
-                    product_title: prodTitle,
-                    category: prodCat,
-                    price: prodPrice
+                    kota: city,
+                    terverifikasi: verified,
+                    nama_barang: prodTitle,
+                    kategori: prodCat,
+                    harga: prodPrice
                 }
             });
             adminToast('Penjual "' + sellerName + '" berhasil ditambahkan!', 'store');
@@ -1190,11 +1210,11 @@ async function saveSeller() {
     }
 }
 
-async function toggleVerifySeller(idUser, sellerName, nextVal) {
+async function toggleVerifySeller(idPengguna, sellerName, nextVal) {
     try {
-        await apiRequest('/sellers/' + idUser + '/verify', {
+        await apiRequest('/sellers/' + idPengguna + '/verify', {
             method: 'PATCH',
-            body: { verified: nextVal, seller_name: sellerName }
+            body: { terverifikasi: nextVal, nama_penjual: sellerName }
         });
         adminToast(nextVal ? '"' + sellerName + '" berhasil diverifikasi!' : 'Verifikasi "' + sellerName + '" dicabut.', 'check-circle');
         await loadDashboard(false);
@@ -1215,10 +1235,10 @@ function renderProducts() {
     };
 
     const list = productsData.filter(function (p) {
-        const mc = !catF || p.category === catF;
-        const isSold = Number(p.is_sold_out) === 1;
+        const mc = !catF || p.kategori === catF;
+        const isSold = Number(p.terjual) === 1;
         const ms = !stF || (stF === 'sold_out' ? isSold : !isSold);
-        const mq = !q || (p.title || '').toLowerCase().includes(q) || (p.seller_name || '').toLowerCase().includes(q) || (p.city || '').toLowerCase().includes(q);
+        const mq = !q || (p.nama_barang || '').toLowerCase().includes(q) || (p.nama_penjual || '').toLowerCase().includes(q) || (p.kota || '').toLowerCase().includes(q);
         return mc && ms && mq;
     });
 
@@ -1229,21 +1249,22 @@ function renderProducts() {
     }
 
     tbody.innerHTML = list.map(function (p) {
-        const isSold = Number(p.is_sold_out) === 1;
+        const isSold = Number(p.terjual) === 1;
         const stockBadge = isSold ? '<span class="badge badge-red">Terjual</span>' : '<span class="badge badge-green">Tersedia</span>';
-        const verifiedDot = Number(p.verified) === 1 ? '<span class="text-[10px] text-brand-400">• Verified</span>' : '<span class="text-[10px] text-slate-500">• Unverified</span>';
+        const verifiedDot = Number(p.terverifikasi) === 1 ? '<span class="text-[10px] text-brand-400">• Verified</span>' : '<span class="text-[10px] text-slate-500">• Unverified</span>';
+        const imgUrl = resolveAdminImageUrl(p.gambar);
         return '<tr>' +
-            '<td class="text-slate-500 text-xs">#' + p.id_product + '</td>' +
-            '<td><p class="text-xs font-semibold text-white max-w-[200px] truncate">' + escapeHtml(p.title) + '</p><p class="text-[11px] text-slate-500">' + (p.sell_type === 'titip_jual' ? 'Titip Jual' : 'Jual Mandiri') + ' ' + verifiedDot + '</p></td>' +
-            '<td><span class="badge ' + (catColor[p.category] || 'badge-slate') + '">' + escapeHtml(p.category || 'Lainnya') + '</span></td>' +
-            '<td><p class="text-xs text-slate-200">' + escapeHtml(p.seller_name || p.owner_name || '-') + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(p.city || '-') + '</p></td>' +
-            '<td><p class="text-xs font-semibold text-brand-400">' + formatRp(p.price) + '</p>' + (Number(p.original_price) > 0 ? '<p class="text-[10px] text-slate-500 line-through">' + formatRp(p.original_price) + '</p>' : '') + '</td>' +
-            '<td class="text-xs text-slate-300">' + (p.condition_pct || 0) + '% • ' + (p.co2_saved || 0) + 'kg CO2</td>' +
+            '<td class="text-slate-500 text-xs">#' + p.id_produk + '</td>' +
+            '<td><div class="flex items-center gap-2.5"><img src="' + escapeHtml(imgUrl) + '" alt="" class="w-9 h-9 rounded-lg object-cover shrink-0 bg-[#141724]"><div class="min-w-0"><p class="text-xs font-semibold text-white max-w-[180px] truncate">' + escapeHtml(p.nama_barang) + '</p><p class="text-[11px] text-slate-500">' + (p.tipe_jual === 'titip_jual' ? 'Titip Jual' : 'Jual Mandiri') + ' ' + verifiedDot + '</p></div></div></td>' +
+            '<td><span class="badge ' + (catColor[p.kategori] || 'badge-slate') + '">' + escapeHtml(p.kategori || 'Lainnya') + '</span></td>' +
+            '<td><p class="text-xs text-slate-200">' + escapeHtml(p.nama_penjual || p.owner_name || '-') + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(p.kota || '-') + '</p></td>' +
+            '<td><p class="text-xs font-semibold text-brand-400">' + formatRp(p.harga) + '</p>' + (Number(p.harga_asli) > 0 ? '<p class="text-[10px] text-slate-500 line-through">' + formatRp(p.harga_asli) + '</p>' : '') + '</td>' +
+            '<td class="text-xs text-slate-300">' + (p.kondisi_persen || 0) + '% • ' + (p.hemat_co2 || 0) + 'kg CO2</td>' +
             '<td>' + stockBadge + '</td>' +
             '<td><div class="flex items-center gap-2">' +
-                '<button class="btn-action" title="' + (isSold ? 'Aktifkan Kembali' : 'Tandai Terjual') + '" onclick="toggleProductSold(' + p.id_product + ', ' + (isSold ? 0 : 1) + ')"><i data-lucide="' + (isSold ? 'rotate-ccw' : 'check-square') + '" class="w-3.5 h-3.5 ' + (isSold ? 'text-brand-400' : 'text-amber-400') + '"></i></button>' +
-                '<button class="btn-action" title="Edit" onclick="openProductModal(' + p.id_product + ')"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>' +
-                '<button class="btn-action danger" title="Hapus" onclick="deleteProduct(' + p.id_product + ')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>' +
+                '<button class="btn-action" title="' + (isSold ? 'Aktifkan Kembali' : 'Tandai Terjual') + '" onclick="toggleProductSold(' + p.id_produk + ', ' + (isSold ? 0 : 1) + ')"><i data-lucide="' + (isSold ? 'rotate-ccw' : 'check-square') + '" class="w-3.5 h-3.5 ' + (isSold ? 'text-brand-400' : 'text-amber-400') + '"></i></button>' +
+                '<button class="btn-action" title="Edit" onclick="openProductModal(' + p.id_produk + ')"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>' +
+                '<button class="btn-action danger" title="Hapus" onclick="deleteProduct(' + p.id_produk + ')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>' +
             '</div></td>' +
             '</tr>';
     }).join('');
@@ -1252,7 +1273,7 @@ function renderProducts() {
 
 function syncSellerDefaults() {
     const uid = parseInt(document.getElementById('pm-user').value, 10);
-    const u = usersData.find(function (x) { return Number(x.id_user) === uid; });
+    const u = usersData.find(function (x) { return Number(x.id_pengguna) === uid; });
     if (!u) return;
     if (!document.getElementById('pm-seller').value.trim()) {
         document.getElementById('pm-seller').value = u.nama || '';
@@ -1273,25 +1294,25 @@ function openProductModal(id) {
 
     const userSel = document.getElementById('pm-user');
     userSel.innerHTML = usersData.map(function (u) {
-        return '<option value="' + u.id_user + '">' + escapeHtml(u.nama) + ' (' + escapeHtml(u.email) + ')</option>';
+        return '<option value="' + u.id_pengguna + '">' + escapeHtml(u.nama) + ' (' + escapeHtml(u.email) + ')</option>';
     }).join('');
 
     if (id) {
-        const p = productsData.find(function (x) { return Number(x.id_product) === Number(id); });
+        const p = productsData.find(function (x) { return Number(x.id_produk) === Number(id); });
         if (p) {
-            document.getElementById('pm-title').value = p.title || '';
-            userSel.value = p.id_user;
-            document.getElementById('pm-seller').value = p.seller_name || '';
-            document.getElementById('pm-category').value = p.category || 'Furnitur';
-            document.getElementById('pm-city').value = p.city || '';
-            document.getElementById('pm-price').value = p.price || 0;
-            document.getElementById('pm-original-price').value = p.original_price || 0;
-            document.getElementById('pm-condition').value = p.condition_pct || 90;
-            document.getElementById('pm-sell-type').value = p.sell_type || 'mandiri';
-            document.getElementById('pm-verified').value = Number(p.verified) ? '1' : '0';
-            document.getElementById('pm-soldout').value = Number(p.is_sold_out) ? '1' : '0';
-            document.getElementById('pm-co2').value = p.co2_saved || 5;
-            document.getElementById('pm-desc').value = p.description || '';
+            document.getElementById('pm-title').value = p.nama_barang || '';
+            userSel.value = p.id_pengguna;
+            document.getElementById('pm-seller').value = p.nama_penjual || '';
+            document.getElementById('pm-category').value = p.kategori || 'Furnitur';
+            document.getElementById('pm-city').value = p.kota || '';
+            document.getElementById('pm-price').value = p.harga || 0;
+            document.getElementById('pm-original-price').value = p.harga_asli || 0;
+            document.getElementById('pm-condition').value = p.kondisi_persen || 90;
+            document.getElementById('pm-sell-type').value = p.tipe_jual || 'mandiri';
+            document.getElementById('pm-verified').value = Number(p.terverifikasi) ? '1' : '0';
+            document.getElementById('pm-soldout').value = Number(p.terjual) ? '1' : '0';
+            document.getElementById('pm-co2').value = p.hemat_co2 || 5;
+            document.getElementById('pm-desc').value = p.deskripsi || '';
         }
     } else {
         ['pm-title', 'pm-seller', 'pm-city', 'pm-price', 'pm-original-price', 'pm-desc'].forEach(function (fid) {
@@ -1311,22 +1332,22 @@ function openProductModal(id) {
 async function saveProduct() {
     const editId = document.getElementById('product-modal-id').value;
     const payload = {
-        id_user: parseInt(document.getElementById('pm-user').value, 10),
-        title: document.getElementById('pm-title').value.trim(),
-        seller_name: document.getElementById('pm-seller').value.trim(),
-        category: document.getElementById('pm-category').value,
-        city: document.getElementById('pm-city').value.trim(),
-        price: parseInt(document.getElementById('pm-price').value, 10) || 0,
-        original_price: parseInt(document.getElementById('pm-original-price').value, 10) || 0,
-        condition_pct: parseInt(document.getElementById('pm-condition').value, 10) || 90,
-        sell_type: document.getElementById('pm-sell-type').value,
-        verified: parseInt(document.getElementById('pm-verified').value, 10),
-        is_sold_out: parseInt(document.getElementById('pm-soldout').value, 10),
-        co2_saved: parseInt(document.getElementById('pm-co2').value, 10) || 0,
-        description: document.getElementById('pm-desc').value.trim()
+        id_pengguna: parseInt(document.getElementById('pm-user').value, 10),
+        nama_barang: document.getElementById('pm-title').value.trim(),
+        nama_penjual: document.getElementById('pm-seller').value.trim(),
+        kategori: document.getElementById('pm-category').value,
+        kota: document.getElementById('pm-city').value.trim(),
+        harga: parseInt(document.getElementById('pm-price').value, 10) || 0,
+        harga_asli: parseInt(document.getElementById('pm-original-price').value, 10) || 0,
+        kondisi_persen: parseInt(document.getElementById('pm-condition').value, 10) || 90,
+        tipe_jual: document.getElementById('pm-sell-type').value,
+        terverifikasi: parseInt(document.getElementById('pm-verified').value, 10),
+        terjual: parseInt(document.getElementById('pm-soldout').value, 10),
+        hemat_co2: parseInt(document.getElementById('pm-co2').value, 10) || 0,
+        deskripsi: document.getElementById('pm-desc').value.trim()
     };
 
-    if (!payload.title || !payload.price) {
+    if (!payload.nama_barang || !payload.harga) {
         adminToast('Judul produk dan harga wajib diisi!', 'alert-circle');
         return;
     }
@@ -1334,10 +1355,10 @@ async function saveProduct() {
     try {
         if (editId) {
             await apiRequest('/products/' + editId, { method: 'PUT', body: payload });
-            adminToast('Produk "' + payload.title + '" diperbarui!', 'check-circle');
+            adminToast('Produk "' + payload.nama_barang + '" diperbarui!', 'check-circle');
         } else {
             await apiRequest('/products', { method: 'POST', body: payload });
-            adminToast('Produk "' + payload.title + '" ditambahkan!', 'package');
+            adminToast('Produk "' + payload.nama_barang + '" ditambahkan!', 'package');
         }
         closeModal('product-modal');
         await loadDashboard(false);
@@ -1348,7 +1369,7 @@ async function saveProduct() {
 
 async function toggleProductSold(id, nextSold) {
     try {
-        await apiRequest('/products/' + id + '/status', { method: 'PATCH', body: { is_sold_out: nextSold } });
+        await apiRequest('/products/' + id + '/status', { method: 'PATCH', body: { terjual: nextSold } });
         adminToast(nextSold ? 'Produk ditandai Terjual.' : 'Produk diaktifkan kembali.', 'check-circle');
         await loadDashboard(false);
     } catch (err) {
@@ -1357,9 +1378,9 @@ async function toggleProductSold(id, nextSold) {
 }
 
 function deleteProduct(id) {
-    const p = productsData.find(function (x) { return Number(x.id_product) === Number(id); });
+    const p = productsData.find(function (x) { return Number(x.id_produk) === Number(id); });
     if (!p) return;
-    showConfirm('Hapus Produk?', 'Hapus "' + p.title + '"?', 'Hapus', 'bg-red-600 hover:bg-red-700', async function () {
+    showConfirm('Hapus Produk?', 'Hapus "' + p.nama_barang + '"?', 'Hapus', 'bg-red-600 hover:bg-red-700', async function () {
         try {
             await apiRequest('/products/' + id, { method: 'DELETE' });
             adminToast('Produk dihapus.', 'trash-2');
@@ -1375,10 +1396,10 @@ function renderOrders() {
     const sf = document.getElementById('order-status-filter')?.value || '';
     const q = (document.getElementById('order-search')?.value || '').toLowerCase();
     const list = ordersData.filter(function (o) {
-        const ms = !sf || o.status === sf;
+        const ms = !sf || o.status_pesanan === sf;
         const mq = !q ||
-            (o.order_code || '').toLowerCase().includes(q) ||
-            (o.customer_name || '').toLowerCase().includes(q) ||
+            (o.kode_pesanan || '').toLowerCase().includes(q) ||
+            (o.nama_penerima || '').toLowerCase().includes(q) ||
             (o.product_summary || '').toLowerCase().includes(q);
         return ms && mq;
     });
@@ -1391,59 +1412,59 @@ function renderOrders() {
 
     tbody.innerHTML = list.map(function (o) {
         let actionBtn = '';
-        if (['Pending', 'Menunggu diproses', 'Diproses', 'Dikonfirmasi & Dikemas'].includes(o.status)) {
-            actionBtn = '<button class="btn-action" title="Kirim ke Kurir" onclick="updateOrderStatus(' + o.id_order + ', \'Dalam Pengiriman\')"><i data-lucide="truck" class="w-3.5 h-3.5 text-blue-400"></i></button>';
-        } else if (o.status === 'Dalam Pengiriman') {
-            actionBtn = '<button class="btn-action" title="Tandai Selesai" onclick="updateOrderStatus(' + o.id_order + ', \'Selesai\')"><i data-lucide="check-check" class="w-3.5 h-3.5 text-brand-400"></i></button>';
+        if (['Pending', 'Menunggu diproses', 'Diproses', 'Dikonfirmasi & Dikemas'].includes(o.status_pesanan)) {
+            actionBtn = '<button class="btn-action" title="Kirim ke Kurir" onclick="updateOrderStatus(' + o.id_pesanan + ', \'Dalam Pengiriman\')"><i data-lucide="truck" class="w-3.5 h-3.5 text-blue-400"></i></button>';
+        } else if (o.status_pesanan === 'Dalam Pengiriman') {
+            actionBtn = '<button class="btn-action" title="Tandai Selesai" onclick="updateOrderStatus(' + o.id_pesanan + ', \'Selesai\')"><i data-lucide="check-check" class="w-3.5 h-3.5 text-brand-400"></i></button>';
         }
-        const canCancel = !['Selesai', 'Pesanan Selesai', 'Dibatalkan', 'Dalam Pengiriman'].includes(o.status);
+        const canCancel = !['Selesai', 'Pesanan Selesai', 'Dibatalkan', 'Dalam Pengiriman'].includes(o.status_pesanan);
         const cancelBtn = canCancel
-            ? '<button class="btn-action danger" title="Batalkan" onclick="cancelOrder(' + o.id_order + ')"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>'
+            ? '<button class="btn-action danger" title="Batalkan" onclick="cancelOrder(' + o.id_pesanan + ')"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>'
             : '';
 
         return '<tr>' +
-            '<td class="text-xs font-mono text-brand-400 font-semibold">' + escapeHtml(o.order_code) + '</td>' +
-            '<td><p class="text-xs text-white font-medium">' + escapeHtml(o.customer_name || o.user_name || '-') + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(o.phone || '-') + '</p></td>' +
+            '<td class="text-xs font-mono text-brand-400 font-semibold">' + escapeHtml(o.kode_pesanan) + '</td>' +
+            '<td><p class="text-xs text-white font-medium">' + escapeHtml(o.nama_penerima || o.user_name || '-') + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(o.no_hp || '-') + '</p></td>' +
             '<td class="text-xs text-slate-300 max-w-[200px] truncate">' + escapeHtml(o.product_summary || '-') + '</td>' +
-            '<td class="text-xs font-semibold text-white">' + formatRp(o.total_price) + '</td>' +
-            '<td><p class="text-xs text-slate-300">' + escapeHtml(o.payment_method || '-') + '</p><p class="text-[11px] text-slate-500">' + formatDate(o.created_at) + '</p></td>' +
-            '<td>' + orderStatusBadge(o.status) + '</td>' +
-            '<td><div class="flex items-center gap-2"><button class="btn-action" title="Detail" onclick="viewOrder(' + o.id_order + ')"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>' + actionBtn + cancelBtn + '</div></td>' +
+            '<td class="text-xs font-semibold text-white">' + formatRp(o.total_harga) + '</td>' +
+            '<td><p class="text-xs text-slate-300">' + escapeHtml(o.metode_pembayaran || '-') + '</p><p class="text-[11px] text-slate-500">' + formatDate(o.tanggal_pesan) + '</p></td>' +
+            '<td>' + orderStatusBadge(o.status_pesanan) + '</td>' +
+            '<td><div class="flex items-center gap-2"><button class="btn-action" title="Detail" onclick="viewOrder(' + o.id_pesanan + ')"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>' + actionBtn + cancelBtn + '</div></td>' +
             '</tr>';
     }).join('');
     lucide.createIcons();
 }
 
 function viewOrder(id) {
-    const o = ordersData.find(function (x) { return Number(x.id_order) === Number(id); });
+    const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
     if (!o) return;
 
     const itemsHtml = (o.items || []).map(function (it) {
         return '<div class="flex justify-between text-xs py-1">' +
-            '<span class="text-slate-300">' + escapeHtml(it.title) + ' <span class="text-slate-500">x' + Number(it.qty || 1) + '</span></span>' +
-            '<span class="font-semibold text-white">' + formatRp(Number(it.price || 0) * Number(it.qty || 1)) + '</span>' +
+            '<span class="text-slate-300">' + escapeHtml(it.nama_barang) + ' <span class="text-slate-500">x' + Number(it.jumlah || 1) + '</span></span>' +
+            '<span class="font-semibold text-white">' + formatRp(Number(it.harga || 0) * Number(it.jumlah || 1)) + '</span>' +
             '</div>';
     }).join('') || '<p class="text-xs text-slate-500">Tidak ada item.</p>';
 
     document.getElementById('order-modal-content').innerHTML =
-        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Kode Pesanan</span><span class="text-xs font-mono font-bold text-brand-400">' + escapeHtml(o.order_code) + '</span></div>' +
-        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Pembeli</span><span class="text-xs font-semibold text-white">' + escapeHtml(o.customer_name || o.user_name || '-') + ' (' + escapeHtml(o.phone || '-') + ')</span></div>' +
-        '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Alamat &amp; Pengiriman</span><p class="text-xs text-slate-200">' + escapeHtml(o.address || '-') + '</p><p class="text-[11px] text-slate-400 mt-0.5">' + escapeHtml(o.shipping_label || '-') + '</p></div>' +
+        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Kode Pesanan</span><span class="text-xs font-mono font-bold text-brand-400">' + escapeHtml(o.kode_pesanan) + '</span></div>' +
+        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Pembeli</span><span class="text-xs font-semibold text-white">' + escapeHtml(o.nama_penerima || o.user_name || '-') + ' (' + escapeHtml(o.no_hp || '-') + ')</span></div>' +
+        '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Alamat &amp; Pengiriman</span><p class="text-xs text-slate-200">' + escapeHtml(o.alamat || '-') + '</p><p class="text-[11px] text-slate-400 mt-0.5">' + escapeHtml(o.opsi_pengiriman || '-') + '</p></div>' +
         '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Item Pesanan</span>' + itemsHtml + '</div>' +
-        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Metode &amp; Voucher</span><span class="text-xs text-slate-300">' + escapeHtml(o.payment_method || '-') + (o.voucher_code ? ' • ' + escapeHtml(o.voucher_code) : '') + '</span></div>' +
-        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Total Pembayaran</span><span class="text-xs font-bold text-brand-400">' + formatRp(o.total_price) + '</span></div>' +
-        '<div class="flex justify-between items-center py-2"><span class="text-xs text-slate-500">Status</span>' + orderStatusBadge(o.status) + '</div>' +
+        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Metode &amp; Voucher</span><span class="text-xs text-slate-300">' + escapeHtml(o.metode_pembayaran || '-') + (o.kode_voucher ? ' • ' + escapeHtml(o.kode_voucher) : '') + '</span></div>' +
+        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Total Pembayaran</span><span class="text-xs font-bold text-brand-400">' + formatRp(o.total_harga) + '</span></div>' +
+        '<div class="flex justify-between items-center py-2"><span class="text-xs text-slate-500">Status</span>' + orderStatusBadge(o.status_pesanan) + '</div>' +
         '<div class="pt-2"><label class="form-label">Ubah Status Pesanan</label>' +
             '<select id="om-status-select" class="form-input">' +
                 ['Pending', 'Menunggu diproses', 'Diproses', 'Dikonfirmasi & Dikemas', 'Dalam Pengiriman', 'Selesai', 'Pesanan Selesai', 'Dibatalkan'].map(function (st) {
-                    return '<option value="' + st + '"' + (o.status === st ? ' selected' : '') + '>' + st + '</option>';
+                    return '<option value="' + st + '"' + (o.status_pesanan === st ? ' selected' : '') + '>' + st + '</option>';
                 }).join('') +
             '</select>' +
         '</div>';
 
     document.getElementById('order-modal-actions').innerHTML =
-        '<button onclick="updateOrderStatusFromModal(' + o.id_order + ')" class="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl">Simpan Status</button>' +
-        '<button onclick="deleteOrder(' + o.id_order + ')" class="py-2.5 px-4 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-bold rounded-xl">Hapus</button>' +
+        '<button onclick="updateOrderStatusFromModal(' + o.id_pesanan + ')" class="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl">Simpan Status</button>' +
+        '<button onclick="deleteOrder(' + o.id_pesanan + ')" class="py-2.5 px-4 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-bold rounded-xl">Hapus</button>' +
         '<button onclick="closeModal(\'order-modal\')" class="py-2.5 px-4 bg-[#2a2d3e] hover:bg-[#333650] text-slate-300 text-xs font-semibold rounded-xl">Tutup</button>';
 
     openModal('order-modal');
@@ -1457,7 +1478,7 @@ async function updateOrderStatusFromModal(id) {
 
 async function updateOrderStatus(id, status) {
     try {
-        await apiRequest('/orders/' + id + '/status', { method: 'PATCH', body: { status: status } });
+        await apiRequest('/orders/' + id + '/status', { method: 'PATCH', body: { status_pesanan: status } });
         adminToast('Status pesanan diperbarui ke "' + status + '".', 'check-circle');
         await loadDashboard(false);
     } catch (err) {
@@ -1466,21 +1487,21 @@ async function updateOrderStatus(id, status) {
 }
 
 function cancelOrder(id) {
-    const o = ordersData.find(function (x) { return Number(x.id_order) === Number(id); });
+    const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
     if (!o) return;
-    showConfirm('Batalkan Pesanan?', 'Batalkan pesanan ' + o.order_code + '?', 'Batalkan', 'bg-red-600 hover:bg-red-700', async function () {
+    showConfirm('Batalkan Pesanan?', 'Batalkan pesanan ' + o.kode_pesanan + '?', 'Batalkan', 'bg-red-600 hover:bg-red-700', async function () {
         await updateOrderStatus(id, 'Dibatalkan');
     });
 }
 
 function deleteOrder(id) {
-    const o = ordersData.find(function (x) { return Number(x.id_order) === Number(id); });
+    const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
     if (!o) return;
-    showConfirm('Hapus Pesanan?', 'Hapus permanen pesanan ' + o.order_code + '?', 'Hapus', 'bg-red-600 hover:bg-red-700', async function () {
+    showConfirm('Hapus Pesanan?', 'Hapus permanen pesanan ' + o.kode_pesanan + '?', 'Hapus', 'bg-red-600 hover:bg-red-700', async function () {
         try {
             await apiRequest('/orders/' + id, { method: 'DELETE' });
             closeModal('order-modal');
-            adminToast('Pesanan ' + o.order_code + ' dihapus.', 'trash-2');
+            adminToast('Pesanan ' + o.kode_pesanan + ' dihapus.', 'trash-2');
             await loadDashboard(false);
         } catch (err) {
             adminToast(err.message, 'alert-circle');
@@ -1491,12 +1512,12 @@ function deleteOrder(id) {
 // ====== REPORTS ======
 function renderReports() {
     const selesai = ordersData.filter(function (o) {
-        return o.status === 'Selesai' || o.status === 'Pesanan Selesai';
+        return o.status_pesanan === 'Selesai' || o.status_pesanan === 'Pesanan Selesai';
     });
-    const total = selesai.reduce(function (a, o) { return a + Number(o.total_price || 0); }, 0);
-    const activeOrders = ordersData.filter(function (o) { return o.status !== 'Dibatalkan'; });
+    const total = selesai.reduce(function (a, o) { return a + Number(o.total_harga || 0); }, 0);
+    const activeOrders = ordersData.filter(function (o) { return o.status_pesanan !== 'Dibatalkan'; });
     const avg = activeOrders.length
-        ? Math.round(activeOrders.reduce(function (a, o) { return a + Number(o.total_price || 0); }, 0) / activeOrders.length)
+        ? Math.round(activeOrders.reduce(function (a, o) { return a + Number(o.total_harga || 0); }, 0) / activeOrders.length)
         : 0;
 
     document.getElementById('report-total-rev').textContent = formatRp(total);
@@ -1512,14 +1533,14 @@ function renderReports() {
     tbody.innerHTML = ordersData.map(function (o) {
         const sellerDisplay = (o.seller_names && o.seller_names.length) ? o.seller_names.join(', ') : '-';
         return '<tr>' +
-            '<td class="text-xs text-slate-400">' + formatDate(o.created_at) + '</td>' +
-            '<td class="text-xs font-mono text-brand-400 font-semibold">' + escapeHtml(o.order_code) + '</td>' +
+            '<td class="text-xs text-slate-400">' + formatDate(o.tanggal_pesan) + '</td>' +
+            '<td class="text-xs font-mono text-brand-400 font-semibold">' + escapeHtml(o.kode_pesanan) + '</td>' +
             '<td class="text-xs text-slate-300 max-w-[180px] truncate">' + escapeHtml(o.product_summary || '-') + '</td>' +
             '<td class="text-xs text-slate-300">' + escapeHtml(sellerDisplay) + '</td>' +
-            '<td class="text-xs text-slate-300">' + escapeHtml(o.customer_name || o.user_name || '-') + '</td>' +
+            '<td class="text-xs text-slate-300">' + escapeHtml(o.nama_penerima || o.user_name || '-') + '</td>' +
             '<td class="text-xs text-center text-slate-300">' + Number(o.total_qty || 1) + '</td>' +
-            '<td class="text-xs font-semibold text-white">' + formatRp(o.total_price) + '</td>' +
-            '<td>' + orderStatusBadge(o.status) + '</td>' +
+            '<td class="text-xs font-semibold text-white">' + formatRp(o.total_harga) + '</td>' +
+            '<td>' + orderStatusBadge(o.status_pesanan) + '</td>' +
             '</tr>';
     }).join('');
     lucide.createIcons();
@@ -1530,14 +1551,14 @@ function exportCSV() {
     const rows = ordersData.map(function (o) {
         const sellers = (o.seller_names || []).join('; ');
         return [
-            formatDate(o.created_at),
-            o.order_code,
+            formatDate(o.tanggal_pesan),
+            o.kode_pesanan,
             '"' + String(o.product_summary || '').replace(/"/g, '""') + '"',
             '"' + sellers.replace(/"/g, '""') + '"',
-            '"' + String(o.customer_name || '').replace(/"/g, '""') + '"',
+            '"' + String(o.nama_penerima || '').replace(/"/g, '""') + '"',
             o.total_qty || 1,
-            o.total_price,
-            o.status
+            o.total_harga,
+            o.status_pesanan
         ];
     });
     const csv = [headers.join(',')].concat(rows.map(function (r) { return r.join(','); })).join('\n');
@@ -1634,9 +1655,9 @@ function renderRecentOrders() {
         return;
     }
     el.innerHTML = ordersData.slice(0, 5).map(function (o) {
-        return '<div class="flex items-center justify-between py-2.5 border-b border-[#2a2d3e] last:border-0 cursor-pointer hover:bg-[#252838] rounded-lg px-2 -mx-2 transition-colors" onclick="viewOrder(' + o.id_order + ')">' +
-            '<div class="flex-1 min-w-0 mr-3"><p class="text-xs font-semibold text-white truncate">' + escapeHtml(o.product_summary || '-') + '</p><p class="text-[11px] text-slate-500 mt-0.5">' + escapeHtml(o.customer_name || '-') + ' • ' + formatDate(o.created_at) + '</p></div>' +
-            '<div class="flex items-center gap-2 shrink-0"><span class="text-xs font-bold text-brand-400">' + formatCompactRp(o.total_price) + '</span>' + orderStatusBadge(o.status) + '</div>' +
+        return '<div class="flex items-center justify-between py-2.5 border-b border-[#2a2d3e] last:border-0 cursor-pointer hover:bg-[#252838] rounded-lg px-2 -mx-2 transition-colors" onclick="viewOrder(' + o.id_pesanan + ')">' +
+            '<div class="flex-1 min-w-0 mr-3"><p class="text-xs font-semibold text-white truncate">' + escapeHtml(o.product_summary || '-') + '</p><p class="text-[11px] text-slate-500 mt-0.5">' + escapeHtml(o.nama_penerima || '-') + ' • ' + formatDate(o.tanggal_pesan) + '</p></div>' +
+            '<div class="flex items-center gap-2 shrink-0"><span class="text-xs font-bold text-brand-400">' + formatCompactRp(o.total_harga) + '</span>' + orderStatusBadge(o.status_pesanan) + '</div>' +
             '</div>';
     }).join('');
 }
@@ -1791,18 +1812,18 @@ function globalSearch(q) {
         }
     });
     sellersData.forEach(function (s) {
-        if ((s.seller_name || '').toLowerCase().includes(ql) || (s.owner_name || '').toLowerCase().includes(ql)) {
-            results.push({ label: 'Toko: ' + s.seller_name, sub: s.owner_name, action: 'sellers' });
+        if ((s.nama_penjual || '').toLowerCase().includes(ql) || (s.owner_name || '').toLowerCase().includes(ql)) {
+            results.push({ label: 'Toko: ' + s.nama_penjual, sub: s.owner_name, action: 'sellers' });
         }
     });
     productsData.forEach(function (p) {
-        if ((p.title || '').toLowerCase().includes(ql)) {
-            results.push({ label: 'Produk: ' + p.title, sub: formatRp(p.price), action: 'products' });
+        if ((p.nama_barang || '').toLowerCase().includes(ql)) {
+            results.push({ label: 'Produk: ' + p.nama_barang, sub: formatRp(p.harga), action: 'products' });
         }
     });
     ordersData.forEach(function (o) {
-        if ((o.order_code || '').toLowerCase().includes(ql) || (o.customer_name || '').toLowerCase().includes(ql)) {
-            results.push({ label: 'Pesanan: ' + o.order_code, sub: (o.customer_name || '-') + ' - ' + o.status, action: 'orders' });
+        if ((o.kode_pesanan || '').toLowerCase().includes(ql) || (o.nama_penerima || '').toLowerCase().includes(ql)) {
+            results.push({ label: 'Pesanan: ' + o.kode_pesanan, sub: (o.nama_penerima || '-') + ' - ' + o.status_pesanan, action: 'orders' });
         }
     });
 

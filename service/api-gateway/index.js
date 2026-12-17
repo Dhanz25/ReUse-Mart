@@ -27,7 +27,9 @@ app.use((req, res, next) => {
   const isPublicMutation =
     req.path.startsWith('/api/auth/') ||
     (req.path.startsWith('/api/orders') && req.method !== 'GET') ||
-    (req.path.startsWith('/api/products') && req.method !== 'GET');
+    (req.path.startsWith('/api/products') && req.method !== 'GET') ||
+    (req.path.startsWith('/api/cart') && req.method !== 'GET') ||
+    (req.path.startsWith('/api/favorites') && req.method !== 'GET');
   if (isPublicMutation) {
     return res.status(503).json({
       status: 'maintenance',
@@ -62,7 +64,9 @@ app.use(buildProxy('/api/auth', SERVICES.userService, '/auth'));
 app.use(buildProxy('/api/users', SERVICES.userService, '/users'));
 app.use(buildProxy('/api/sellers', SERVICES.userService, '/sellers'));
 app.use(buildProxy('/api/products', SERVICES.productService, '/products'));
+app.use(buildProxy('/api/favorites', SERVICES.productService, '/favorites'));
 app.use(buildProxy('/api/orders', SERVICES.orderService, '/orders'));
+app.use(buildProxy('/api/cart', SERVICES.orderService, '/cart'));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -70,7 +74,7 @@ app.use(express.urlencoded({ extended: true }));
 function createServiceBreaker(serviceKey, baseUrl) {
   const breaker = new CircuitBreaker(
     async (endpoint) => {
-      const response = await axios.get(`${baseUrl}${endpoint}`, { timeout: 3500 });
+      const response = await axios.get(`${baseUrl}${endpoint}`, { timeout: 3500, proxy: false });
       return response.data;
     },
     {
@@ -109,26 +113,26 @@ function computeDashboardStats(users, sellers, products, orders) {
   const now = new Date();
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-  const activeOrders = orders.filter((o) => o.status !== 'Dibatalkan');
-  const completedOrders = orders.filter((o) => o.status === 'Selesai' || o.status === 'Pesanan Selesai');
-  const openOrders = orders.filter((o) => !['Selesai', 'Pesanan Selesai', 'Dibatalkan'].includes(o.status));
+  const activeOrders = orders.filter((o) => o.status_pesanan !== 'Dibatalkan');
+  const completedOrders = orders.filter((o) => o.status_pesanan === 'Selesai' || o.status_pesanan === 'Pesanan Selesai');
+  const openOrders = orders.filter((o) => !['Selesai', 'Pesanan Selesai', 'Dibatalkan'].includes(o.status_pesanan));
 
-  const totalRevenue = activeOrders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
-  const completedRevenue = completedOrders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
+  const totalRevenue = activeOrders.reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
+  const completedRevenue = completedOrders.reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
   const monthRevenue = activeOrders
     .filter((o) => {
-      const d = new Date(o.created_at);
+      const d = new Date(o.tanggal_pesan);
       if (Number.isNaN(d.getTime())) return false;
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       return key === currentMonthKey;
     })
-    .reduce((sum, o) => sum + Number(o.total_price || 0), 0);
+    .reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
 
-  const soldOutProducts = products.filter((p) => Number(p.is_sold_out) === 1).length;
-  const verifiedProducts = products.filter((p) => Number(p.verified) === 1).length;
-  const totalCo2Saved = products.reduce((sum, p) => sum + Number(p.co2_saved || 0), 0);
+  const soldOutProducts = products.filter((p) => Number(p.terjual) === 1).length;
+  const verifiedProducts = products.filter((p) => Number(p.terverifikasi) === 1).length;
+  const totalCo2Saved = products.reduce((sum, p) => sum + Number(p.hemat_co2 || 0), 0);
   const avgCondition = products.length
-    ? Math.round(products.reduce((sum, p) => sum + Number(p.condition_pct || 0), 0) / products.length)
+    ? Math.round(products.reduce((sum, p) => sum + Number(p.kondisi_persen || 0), 0) / products.length)
     : 0;
 
   // Last 6 months series
@@ -143,12 +147,12 @@ function computeDashboardStats(users, sellers, products, orders) {
   }
 
   for (const order of activeOrders) {
-    const d = new Date(order.created_at);
+    const d = new Date(order.tanggal_pesan);
     if (Number.isNaN(d.getTime())) continue;
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const bucket = bucketMap.get(key);
     if (bucket) {
-      bucket.value += Number(order.total_price || 0);
+      bucket.value += Number(order.total_harga || 0);
       bucket.orders += 1;
     }
   }
@@ -156,7 +160,7 @@ function computeDashboardStats(users, sellers, products, orders) {
   // Category distribution
   const catMap = new Map();
   for (const p of products) {
-    const cat = p.category || 'Lainnya';
+    const cat = p.kategori || 'Lainnya';
     catMap.set(cat, (catMap.get(cat) || 0) + 1);
   }
   const categoryDistribution = [...catMap.entries()]
@@ -167,14 +171,14 @@ function computeDashboardStats(users, sellers, products, orders) {
       color: CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length]
     }));
 
-  // Top products from order_items
+  // Top products from detail_pesanan
   const soldMap = new Map();
   for (const order of activeOrders) {
     for (const item of order.items || []) {
-      const key = item.id_product || item.title;
-      const prev = soldMap.get(key) || { id_product: item.id_product, name: item.title, sold: 0, revenue: 0 };
-      prev.sold += Number(item.qty || 1);
-      prev.revenue += Number(item.price || 0) * Number(item.qty || 1);
+      const key = item.id_produk || item.nama_barang;
+      const prev = soldMap.get(key) || { id_produk: item.id_produk, name: item.nama_barang, sold: 0, revenue: 0 };
+      prev.sold += Number(item.jumlah || 1);
+      prev.revenue += Number(item.harga || 0) * Number(item.jumlah || 1);
       soldMap.set(key, prev);
     }
   }
@@ -184,7 +188,7 @@ function computeDashboardStats(users, sellers, products, orders) {
     kpis: {
       totalUsers: users.length,
       totalSellers: sellers.length,
-      verifiedSellers: sellers.filter((s) => Number(s.verified) === 1).length,
+      verifiedSellers: sellers.filter((s) => Number(s.terverifikasi) === 1).length,
       totalProducts: products.length,
       activeProducts: products.length - soldOutProducts,
       soldOutProducts,
@@ -278,6 +282,7 @@ app.get('/admin', (req, res) => {
 });
 app.use('/assets', express.static(path.join(ROOT_DIR, 'assets')));
 app.use('/uploads', express.static(path.join(ROOT_DIR, 'public', 'uploads')));
+app.use('/public/uploads', express.static(path.join(ROOT_DIR, 'public', 'uploads')));
 
 const SAFE_ROOT_FILES = ['index.html', 'seller.html', 'profil.html', 'styles.css', 'seller.css'];
 app.get('/', (req, res) => {
@@ -293,8 +298,16 @@ app.use((req, res) => {
   res.status(404).json({ status: 'error', message: 'Endpoint tidak ditemukan.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 API Gateway ReUse Market berjalan di http://127.0.0.1:${PORT}`);
-  console.log(`🛡️  Admin Panel : http://127.0.0.1:${PORT}/admin`);
-  console.log(`🗄️  Database    : db_reuse\n`);
-});
+function startServer(port = PORT) {
+  return app.listen(port, () => {
+    console.log(`\n🚀 API Gateway ReUse Market berjalan di http://127.0.0.1:${port}`);
+    console.log(`🛡️  Admin Panel : http://127.0.0.1:${port}/admin`);
+    console.log(`🗄️  Database    : db_reuse\n`);
+  });
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, startServer };

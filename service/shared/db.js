@@ -6,7 +6,7 @@ const db = mysql.createPool({
   port: parseInt(process.env.DB_PORT, 10) || 3306,
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
-  database: 'db_reuse',
+  database: process.env.DB_NAME || 'db_reuse',
   waitForConnections: true,
   connectionLimit: 10,
   charset: 'utf8mb4'

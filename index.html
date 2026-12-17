@@ -1339,7 +1339,9 @@
       const res = await fetch(API_BASE + path, fetchOpts);
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json.message || `Gagal memanggil API (${res.status})`);
+        const err = new Error(json.message || `Gagal memanggil API (${res.status})`);
+        err.status = res.status;
+        throw err;
       }
       return json;
     }
@@ -1848,30 +1850,48 @@
       localStorage.setItem(CUSTOM_PRODUCTS_KEY, JSON.stringify(list));
     }
 
+    function resolveImageUrl(imgPath, fallbackCategory) {
+      const raw = String(imgPath || '').trim() || (CATEGORY_DEFAULT_IMAGES[fallbackCategory] || 'assets/prod_kursi.jpg');
+      if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+      if (raw.startsWith('/uploads/')) {
+        return window.location.protocol === 'file:' ? `public${raw}` : raw;
+      }
+      if (raw.startsWith('/public/uploads/')) {
+        return window.location.protocol === 'file:' ? raw.slice(1) : raw;
+      }
+      if (raw.startsWith('/')) {
+        return window.location.protocol === 'file:' ? raw.slice(1) : raw;
+      }
+      if ((window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.port !== '3000') {
+        return `http://127.0.0.1:3000/${raw}`;
+      }
+      return raw;
+    }
+
     function mapDbProductToFrontend(p) {
-      const cond = Number(p.condition_pct || 90);
+      const cond = Number(p.kondisi_persen || 90);
       return {
-        id: String(p.id_product),
-        id_product: Number(p.id_product),
-        id_user: Number(p.id_user),
+        id: String(p.id_produk),
+        id_produk: Number(p.id_produk),
+        id_pengguna: Number(p.id_pengguna),
         ownerEmail: p.owner_email || '',
-        title: p.title,
-        category: p.category || 'Lainnya',
-        price: Number(p.price || 0),
-        originalPrice: Number(p.original_price || 0),
+        title: p.nama_barang,
+        category: p.kategori || 'Lainnya',
+        price: Number(p.harga || 0),
+        originalPrice: Number(p.harga_asli || 0),
         condition: cond,
         conditionGroup: computeConditionGroup(cond),
         rating: 4.9,
         sold: Number(p.sold_qty || 0),
-        isSoldOut: Boolean(Number(p.is_sold_out)),
-        city: p.city || 'Purwokerto',
-        seller: p.seller_name || p.owner_name || 'Penjual ReUse',
-        sellType: p.sell_type || 'mandiri',
-        verified: Boolean(Number(p.verified)),
-        co2Saved: Number(p.co2_saved || 6),
-        createdAt: Number(p.id_product),
-        image: p.image || (CATEGORY_DEFAULT_IMAGES[p.category] || 'assets/prod_kursi.jpg'),
-        desc: p.description || ''
+        isSoldOut: Boolean(Number(p.terjual)),
+        city: p.kota || 'Purwokerto',
+        seller: p.nama_penjual || p.owner_name || 'Penjual ReUse',
+        sellType: p.tipe_jual || 'mandiri',
+        verified: Boolean(Number(p.terverifikasi)),
+        co2Saved: Number(p.hemat_co2 || 6),
+        createdAt: Number(p.id_produk),
+        image: resolveImageUrl(p.gambar, p.kategori),
+        desc: p.deskripsi || ''
       };
     }
 
@@ -2181,42 +2201,68 @@
     }
 
     function mapDbOrderToFrontend(o) {
-      const normalizedStatus = o.status === 'Selesai' ? 'Pesanan Selesai' : o.status;
+      const normalizedStatus = o.status_pesanan === 'Selesai' ? 'Pesanan Selesai' : o.status_pesanan;
       return {
-        id_order: o.id_order,
-        code: o.order_code,
-        trackingNumber: 'RFD-' + String(o.order_code || o.id_order).replace('RU-', ''),
+        id_pesanan: o.id_pesanan,
+        code: o.kode_pesanan,
+        trackingNumber: 'RFD-' + String(o.kode_pesanan || o.id_pesanan).replace('RU-', ''),
         email: o.user_email || state.currentUser?.email || '',
-        customer: o.customer_name || o.user_name || '-',
-        phone: o.phone || '-',
-        address: o.address || '-',
-        shippingLabel: o.shipping_label || 'Pengiriman ReUse',
-        payment: o.payment_method || '-',
-        voucherCode: o.voucher_code || null,
+        customer: o.nama_penerima || o.user_name || '-',
+        phone: o.no_hp || '-',
+        address: o.alamat || '-',
+        shippingLabel: o.opsi_pengiriman || 'Pengiriman ReUse',
+        payment: o.metode_pembayaran || '-',
+        voucherCode: o.kode_voucher || null,
         discount: 0,
         items: (o.items || []).map(it => ({
-          productId: String(it.id_product),
-          title: it.title,
-          price: Number(it.price || 0),
-          qty: Number(it.qty || 1)
+          productId: String(it.id_produk),
+          title: it.nama_barang,
+          price: Number(it.harga || 0),
+          qty: Number(it.jumlah || 1)
         })),
-        total: Number(o.total_price || 0),
+        total: Number(o.total_harga || 0),
         status: normalizedStatus,
-        date: o.created_at ? new Date(o.created_at).toLocaleString('id-ID') : '-',
+        date: o.tanggal_pesan ? new Date(o.tanggal_pesan).toLocaleString('id-ID') : '-',
         reviewed: false
       };
     }
 
     async function fetchOrdersFromDB() {
-      if (!state.currentUser?.id_user) {
+      if (!state.currentUser?.id_pengguna) {
         dbOrdersCache = [];
         return;
       }
       try {
-        const res = await apiRequest(`/orders?id_user=${state.currentUser.id_user}`);
+        const res = await apiRequest(`/orders?id_pengguna=${state.currentUser.id_pengguna}`);
         dbOrdersCache = (res.data || []).map(mapDbOrderToFrontend);
       } catch (err) {
         console.warn('Gagal memuat pesanan dari db_reuse:', err.message);
+      }
+    }
+
+    async function fetchCartAndFavoritesFromDB() {
+      if (!state.currentUser?.id_pengguna) return;
+      try {
+        const [cartRes, favRes] = await Promise.all([
+          apiRequest(`/cart?id_pengguna=${state.currentUser.id_pengguna}`).catch(() => null),
+          apiRequest(`/favorites?id_pengguna=${state.currentUser.id_pengguna}`).catch(() => null)
+        ]);
+        if (cartRes && Array.isArray(cartRes.data)) {
+          state.cart = cartRes.data.map(it => ({
+            productId: String(it.id_produk),
+            qty: Number(it.jumlah || 1),
+            selected: true
+          }));
+        }
+        if (favRes && Array.isArray(favRes.data)) {
+          state.wishlist = favRes.data.map(it => String(it.id_produk));
+        }
+        saveUserCartAndWishlist();
+        updateBadges();
+        renderCart();
+        renderCatalog();
+      } catch (err) {
+        console.warn('Gagal sinkronisasi keranjang/favorit:', err.message);
       }
     }
 
@@ -2269,11 +2315,11 @@
       const confirmed = window.confirm(`Yakin ingin membatalkan pesanan ${orderCode}?`);
       if (!confirmed) return;
 
-      if (orders[idx].id_order) {
+      if (orders[idx].id_pesanan) {
         try {
-          await apiRequest(`/orders/${orders[idx].id_order}/status`, {
+          await apiRequest(`/orders/${orders[idx].id_pesanan}/status`, {
             method: 'PATCH',
-            body: { status: 'Dibatalkan' }
+            body: { status_pesanan: 'Dibatalkan' }
           });
           await Promise.all([fetchOrdersFromDB(), fetchProductsFromDB()]);
           updateEcoInlineBadge();
@@ -2352,12 +2398,12 @@
       const nextStep = flow[currentIdx + 1];
       if (!nextStep) return;
 
-      if (order.id_order) {
+      if (order.id_pesanan) {
         try {
           const dbStatus = nextStep.status === 'Pesanan Selesai' ? 'Selesai' : nextStep.status;
-          await apiRequest(`/orders/${order.id_order}/status`, {
+          await apiRequest(`/orders/${order.id_pesanan}/status`, {
             method: 'PATCH',
-            body: { status: dbStatus }
+            body: { status_pesanan: dbStatus }
           });
           await fetchOrdersFromDB();
           renderOrderHistory();
@@ -2572,7 +2618,7 @@
       lucide.createIcons();
     }
 
-    // ==================== AUTH DATABASE (db_reuse.users) ====================
+    // ==================== AUTH DATABASE (db_reuse.pengguna) ====================
     function getDemoUsers() {
       try { return JSON.parse(localStorage.getItem(USERS_KEY) || '[]'); }
       catch (error) { return []; }
@@ -2586,7 +2632,7 @@
       if (user) {
         const displayName = user.nama || user.name || 'Pengguna';
         state.currentUser = {
-          id_user: user.id_user || null,
+          id_pengguna: user.id_pengguna || user.id_user || null,
           name: displayName,
           nama: displayName,
           email: user.email,
@@ -2654,18 +2700,24 @@
     async function initializeDemoAuth() {
       try {
         const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-        if (session && session.email && session.id_user) {
+        if (session && !session.id_pengguna && session.id_user) {
+          session.id_pengguna = session.id_user;
+        }
+        if (session && session.email && session.id_pengguna && session.token) {
           state.currentUser = session;
-          if (session.token) {
-            try {
-              const res = await apiRequest('/auth/me', {
-                headers: { Authorization: `Bearer ${session.token}` }
-              });
-              if (res.user) {
-                state.currentUser = { ...res.user, token: session.token };
-                localStorage.setItem(SESSION_KEY, JSON.stringify(state.currentUser));
-              }
-            } catch (err) {
+          try {
+            const res = await apiRequest('/auth/me', {
+              headers: { Authorization: `Bearer ${session.token}` }
+            });
+            if (res.user) {
+              state.currentUser = { ...res.user, token: session.token };
+              localStorage.setItem(SESSION_KEY, JSON.stringify(state.currentUser));
+            }
+          } catch (err) {
+            if (err.status === 401 || err.status === 404) {
+              state.currentUser = null;
+              localStorage.removeItem(SESSION_KEY);
+            } else {
               console.warn('Sesi token belum terverifikasi ulang:', err.message);
             }
           }
@@ -2676,8 +2728,9 @@
       } catch (error) { state.currentUser = null; }
       loadUserCartAndWishlist();
       updateAuthButton();
-      if (state.currentUser?.id_user) {
+      if (state.currentUser?.id_pengguna) {
         fetchOrdersFromDB().then(() => updateEcoInlineBadge());
+        fetchCartAndFavoritesFromDB();
       }
     }
 
@@ -3251,24 +3304,25 @@
 
     function openCheckoutModal() {
       if (!state.currentUser) {
-        loadAllProducts();
-        const adaYangSold = state.cart.some(i => {
-          const p = products.find(pr => pr.id === i.productId);
+        document.getElementById('cart-drawer').classList.add('hidden');
+        document.getElementById('product-modal')?.classList.add('hidden');
+        showToast('Silakan login terlebih dahulu untuk checkout.', 'warn');
+        openAuthModal('login');
+        return;
+      }
+      loadAllProducts();
+      const adaYangSold = state.cart.some(i => {
+        const p = products.find(pr => pr.id === i.productId);
         return i.selected && (!p || p.isSoldOut);
       });
       if (adaYangSold) {
         state.cart = state.cart.filter(i => {
           const p = products.find(pr => pr.id === i.productId);
           return p && !p.isSoldOut;
-      });
-      renderCart();
-      renderCatalog();
-      showToast('Maaf, ada barang di keranjang yang sudah SOLD dan otomatis dihapus.', 'warn');
-      return;
-      }
-        document.getElementById('cart-drawer').classList.add('hidden');
-        showToast('Login terlebih dahulu untuk checkout.', 'warn');
-        openAuthModal('login');
+        });
+        renderCart();
+        renderCatalog();
+        showToast('Maaf, ada barang di keranjang yang sudah SOLD dan otomatis dihapus.', 'warn');
         return;
       }
       const selectedItems = state.cart.filter(i => i.selected);
@@ -3325,21 +3379,42 @@
     }
 
     function addToCart(productId) {
+      if (!state.currentUser) {
+        showToast('Silakan login terlebih dahulu untuk menambahkan barang ke keranjang.', 'warn');
+        document.getElementById('product-modal')?.classList.add('hidden');
+        document.getElementById('wishlist-modal')?.classList.add('hidden');
+        openAuthModal('login');
+        return false;
+      }
       loadAllProducts();
       const p = products.find(pr => pr.id === productId);
       if (!p || p.isSoldOut) {
         showToast('Maaf, barang ini sudah SOLD.', 'warn');
         renderCatalog();
-        return;
+        return false;
       }
       const existing = state.cart.find(i => i.productId === productId);
       if (existing) {
         showToast('Barang ini sudah ada di keranjang kamu (stok preloved hanya 1).', 'info');
-        return;
+        return true;
       }
       state.cart.push({ productId, qty: 1, selected: true });
       renderCart();
+      if (state.currentUser?.id_pengguna && Number.isInteger(p.id_produk)) {
+        apiRequest('/cart', {
+          method: 'POST',
+          body: { id_pengguna: state.currentUser.id_pengguna, id_produk: p.id_produk, jumlah: 1 }
+        }).catch((err) => {
+          if (err.status === 401) {
+            state.cart = state.cart.filter(i => i.productId !== productId);
+            setCurrentUser(null);
+            showToast('Sesi login telah berakhir. Silakan login kembali.', 'warn');
+            openAuthModal('login');
+          }
+        });
+      }
       showToast('Ditambahkan ke keranjang ReUse!');
+      return true;
     }
 
     function toggleWishlist(productId) {
@@ -3352,6 +3427,12 @@
         showToast('Disimpan ke favorit');
       }
       saveUserCartAndWishlist();
+      if (state.currentUser?.id_pengguna && /^\d+$/.test(String(productId))) {
+        apiRequest('/favorites/toggle', {
+          method: 'POST',
+          body: { id_pengguna: state.currentUser.id_pengguna, id_produk: Number(productId) }
+        }).catch(() => {});
+      }
       updateBadges();
       renderCatalog();
       if (!document.getElementById('wishlist-modal').classList.contains('hidden')) {
@@ -3604,9 +3685,9 @@
         const city = document.getElementById('prof-city').value;
         const address = document.getElementById('prof-address').value.trim();
 
-        if (state.currentUser.id_user) {
+        if (state.currentUser.id_pengguna) {
           try {
-            const res = await apiRequest(`/users/${state.currentUser.id_user}`, {
+            const res = await apiRequest(`/users/${state.currentUser.id_pengguna}`, {
               method: 'PUT',
               body: {
                 nama: name,
@@ -3816,7 +3897,7 @@
           saveUserProfile(email, { name: res.user.nama, phone: res.user.no_hp, city: res.user.kota, address: res.user.alamat });
           event.target.reset();
           closeAuthModal();
-          await fetchOrdersFromDB();
+          await Promise.all([fetchOrdersFromDB(), fetchCartAndFavoritesFromDB()]);
           pushNotification('Akun Dibuat', `Halo ${res.user.nama}, selamat bergabung di ReUse!`, 'user-check');
           showToast(`Akun berhasil dibuat. Selamat datang, ${res.user.nama}!`);
         } catch (err) {
@@ -3846,7 +3927,7 @@
           });
           event.target.reset();
           closeAuthModal();
-          await fetchOrdersFromDB();
+          await Promise.all([fetchOrdersFromDB(), fetchCartAndFavoritesFromDB()]);
           updateEcoInlineBadge();
           showToast(`Berhasil login. Halo, ${res.user.nama}!`);
         } catch (err) {
@@ -4000,7 +4081,7 @@
 
         const modalBuy = e.target.closest('[data-modal-buy-now]');
         if (modalBuy) {
-          addToCart(modalBuy.dataset.modalBuyNow);
+          if (!addToCart(modalBuy.dataset.modalBuyNow)) return;
           document.getElementById('product-modal').classList.add('hidden');
           openCheckoutModal();
           return;
@@ -4056,6 +4137,11 @@
       });
 
       const openCart = () => {
+        if (!state.currentUser) {
+          showToast('Silakan login terlebih dahulu untuk membuka keranjang.', 'warn');
+          openAuthModal('login');
+          return;
+        }
         renderCart();
         document.getElementById('cart-drawer').classList.remove('hidden');
       };
@@ -4066,25 +4152,57 @@
       });
 
       document.getElementById('cart-items-list')?.addEventListener('click', (e) => {
+        if (!state.currentUser) {
+          showToast('Silakan login terlebih dahulu untuk mengelola keranjang.', 'warn');
+          document.getElementById('cart-drawer').classList.add('hidden');
+          openAuthModal('login');
+          return;
+        }
         const inc = e.target.closest('[data-cart-inc]');
         const dec = e.target.closest('[data-cart-dec]');
         const del = e.target.closest('[data-cart-del]');
         if (inc) {
           const item = state.cart.find(i => i.productId === inc.dataset.cartInc);
-          if (item) { item.qty += 1; renderCart(); }
+          if (item) {
+            item.qty += 1;
+            renderCart();
+            if (state.currentUser?.id_pengguna && /^\d+$/.test(String(item.productId))) {
+              apiRequest('/cart', {
+                method: 'POST',
+                body: { id_pengguna: state.currentUser.id_pengguna, id_produk: Number(item.productId), jumlah: item.qty }
+              }).catch(() => {});
+            }
+          }
         } else if (dec) {
           const item = state.cart.find(i => i.productId === dec.dataset.cartDec);
           if (item) {
-            if (item.qty > 1) item.qty -= 1;
-            else state.cart = state.cart.filter(i => i.productId !== item.productId);
+            if (item.qty > 1) {
+              item.qty -= 1;
+              if (state.currentUser?.id_pengguna && /^\d+$/.test(String(item.productId))) {
+                apiRequest('/cart', {
+                  method: 'POST',
+                  body: { id_pengguna: state.currentUser.id_pengguna, id_produk: Number(item.productId), jumlah: item.qty }
+                }).catch(() => {});
+              }
+            } else {
+              state.cart = state.cart.filter(i => i.productId !== item.productId);
+              if (state.currentUser?.id_pengguna && /^\d+$/.test(String(item.productId))) {
+                apiRequest(`/cart/${state.currentUser.id_pengguna}/${Number(item.productId)}`, { method: 'DELETE' }).catch(() => {});
+              }
+            }
             renderCart();
           }
         } else if (del) {
-          state.cart = state.cart.filter(i => i.productId !== del.dataset.cartDel);
+          const targetId = del.dataset.cartDel;
+          state.cart = state.cart.filter(i => i.productId !== targetId);
           renderCart();
+          if (state.currentUser?.id_pengguna && /^\d+$/.test(String(targetId))) {
+            apiRequest(`/cart/${state.currentUser.id_pengguna}/${Number(targetId)}`, { method: 'DELETE' }).catch(() => {});
+          }
         }
       });
       document.getElementById('cart-items-list')?.addEventListener('change', (e) => {
+        if (!state.currentUser) return;
         const chk = e.target.closest('[data-cart-toggle]');
         if (!chk) return;
         const item = state.cart.find(i => i.productId === chk.dataset.cartToggle);
@@ -4122,7 +4240,7 @@
         const selectedItems = selectedCartEntries.map(item => {
           const product = products.find(product => product.id === item.productId);
           return product
-            ? { productId: product.id, id_product: product.id_product || null, title: product.title, price: product.price, qty: item.qty }
+            ? { productId: product.id, id_produk: product.id_produk || null, title: product.title, price: product.price, qty: item.qty }
             : null;
         }).filter(Boolean);
 
@@ -4140,24 +4258,24 @@
         const appliedCode = voucherResult.valid ? state.appliedVoucherCode : null;
         const finalTotal = Math.max(0, subtotal + shipping - voucherResult.discount);
 
-        const dbItems = selectedItems.filter(it => Number.isInteger(it.id_product) && it.id_product > 0);
-        if (state.currentUser.id_user && dbItems.length === selectedItems.length && dbItems.length > 0) {
+        const dbItems = selectedItems.filter(it => Number.isInteger(it.id_produk) && it.id_produk > 0);
+        if (state.currentUser.id_pengguna && dbItems.length === selectedItems.length && dbItems.length > 0) {
           try {
             const res = await apiRequest('/orders', {
               method: 'POST',
               body: {
-                id_user: state.currentUser.id_user,
-                customer_name: name,
-                phone,
-                address,
-                shipping_label: shippingLabel,
-                payment_method: payment,
-                voucher_code: appliedCode || '',
-                total_price: finalTotal,
-                items: dbItems.map(it => ({ id_product: it.id_product, qty: it.qty }))
+                id_pengguna: state.currentUser.id_pengguna,
+                nama_penerima: name,
+                no_hp: phone,
+                alamat: address,
+                opsi_pengiriman: shippingLabel,
+                metode_pembayaran: payment,
+                kode_voucher: appliedCode || '',
+                total_harga: finalTotal,
+                items: dbItems.map(it => ({ id_produk: it.id_produk, jumlah: it.qty }))
               }
             });
-            if (res.order_code) orderCode = res.order_code;
+            if (res.kode_pesanan) orderCode = res.kode_pesanan;
             state.cart = state.cart.filter(i => !i.selected);
             state.appliedVoucherCode = null;
             document.getElementById('co-voucher-input').value = '';

@@ -1,56 +1,35 @@
 // ==========================================
-// server.js – ReUse Market Express Entry Point
+// server.js – ReUse Market Unified Entry Point (db_reuse)
+// Menjalankan user-service (3001), product-service (3002),
+// order-service (3003), dan api-gateway (3000)
 // ==========================================
 require('dotenv').config();
-const express = require('express');
-const cors    = require('cors');
-const path    = require('path');
-const fs      = require('fs');
+const fs = require('fs');
+const path = require('path');
 
-// Ensure upload directory exists
 const uploadDir = path.join(__dirname, process.env.UPLOAD_DIR || 'public/uploads');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
-const app  = express();
-const PORT = process.env.PORT || 3000;
+const userService = require('./service/user-service');
+const productService = require('./service/product-service');
+const orderService = require('./service/order-service');
+const apiGateway = require('./service/api-gateway');
 
-// ---- Middleware ----
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const servers = [
+  userService.startServer(),
+  productService.startServer(),
+  orderService.startServer(),
+  apiGateway.startServer()
+];
 
-// ---- Serve static frontend files ----
-app.use(express.static(path.join(__dirname, 'public')));
+function shutdown() {
+  for (const srv of servers) {
+    if (srv && typeof srv.close === 'function') {
+      srv.close();
+    }
+  }
+  setTimeout(() => process.exit(0), 200);
+}
 
-// ---- API Routes ----
-app.use('/api/barang',    require('./src/routes/barangRoutes'));
-app.use('/api/pengguna',  require('./src/routes/penggunaRoutes'));
-app.use('/api/penjual',   require('./src/routes/penjualRoutes'));
-app.use('/api/pesanan',   require('./src/routes/pesananRoutes'));
-app.use('/api/auth',      require('./src/routes/authRoutes'));
-
-// ---- Serve frontend HTML pages ----
-// Any non-API route goes to the frontend files
-app.get('/admin*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'admin', 'index.html'));
-});
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-// ---- 404 & Error Handler ----
-app.use((req, res) => {
-    res.status(404).json({ status: 'error', message: 'Endpoint tidak ditemukan.' });
-});
-
-app.use((err, req, res, next) => {
-    console.error('[ERROR]', err.message);
-    res.status(500).json({ status: 'error', message: err.message || 'Terjadi kesalahan server.' });
-});
-
-// ---- Start ----
-app.listen(PORT, () => {
-    console.log(`\n🚀 ReUse Market API berjalan di http://localhost:${PORT}`);
-    console.log(`📦 Environment : ${process.env.NODE_ENV}`);
-    console.log(`🗄️  Database    : ${process.env.DB_NAME}@${process.env.DB_HOST}\n`);
-});
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
