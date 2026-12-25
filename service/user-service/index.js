@@ -29,6 +29,57 @@ async function ensureSellerProfileTable() {
         ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
   `);
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS rekening_penjual (
+      id_rekening INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      id_pengguna INT(11) NOT NULL,
+      metode_pencairan ENUM('Bank', 'E-Wallet') NOT NULL DEFAULT 'Bank',
+      provider_pencairan VARCHAR(50) NOT NULL,
+      nomor_rekening VARCHAR(50) NOT NULL,
+      atas_nama VARCHAR(100) NOT NULL,
+      is_utama TINYINT(1) DEFAULT 0,
+      dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP(),
+      KEY id_pengguna (id_pengguna),
+      CONSTRAINT rekening_penjual_ibfk_1
+        FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna)
+        ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `);
+}
+
+async function getSellerPayoutAccounts(idPengguna, fallbackProfile = null) {
+  const [rows] = await db.query(
+    `SELECT id_rekening, id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama, dibuat_pada
+     FROM rekening_penjual
+     WHERE id_pengguna = ?
+     ORDER BY is_utama DESC, id_rekening ASC`,
+    [idPengguna]
+  );
+
+  if (!rows.length && fallbackProfile && fallbackProfile.nomor_rekening && fallbackProfile.provider_pencairan) {
+    await db.query(
+      `INSERT INTO rekening_penjual (id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama)
+       VALUES (?, ?, ?, ?, ?, 1)`,
+      [
+        idPengguna,
+        fallbackProfile.metode_pencairan === 'E-Wallet' ? 'E-Wallet' : 'Bank',
+        fallbackProfile.provider_pencairan,
+        fallbackProfile.nomor_rekening,
+        fallbackProfile.atas_nama || ''
+      ]
+    );
+    const [synced] = await db.query(
+      `SELECT id_rekening, id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama, dibuat_pada
+       FROM rekening_penjual
+       WHERE id_pengguna = ?
+       ORDER BY is_utama DESC, id_rekening ASC`,
+      [idPengguna]
+    );
+    return synced.map((r) => ({ ...r, is_utama: Number(r.is_utama) ? 1 : 0 }));
+  }
+
+  return rows.map((r) => ({ ...r, is_utama: Number(r.is_utama) ? 1 : 0 }));
 }
 
 function signUserToken(user) {
@@ -314,6 +365,7 @@ app.delete('/users/:id', asyncHandler(async (req, res) => {
 
 // GET /sellers - derived from pengguna + produk + detail_pesanan in db_reuse
 app.get('/sellers', asyncHandler(async (req, res) => {
+  await ensureSellerProfileTable();
   const verified = req.query.terverifikasi ?? req.query.verified ?? '';
   const search = req.query.search ?? '';
 
@@ -372,6 +424,51 @@ app.get('/sellers', asyncHandler(async (req, res) => {
   sql += ' ORDER BY total_sales DESC, total_products DESC';
 
   const [rows] = await db.query(sql, params);
+  if (rows.length) {
+    const sellerIds = rows.map((r) => r.id_pengguna).filter(Boolean);
+    let accRows = [];
+    if (sellerIds.length) {
+      const [fetchedAcc] = await db.query(
+        `SELECT id_rekening, id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama
+         FROM rekening_penjual
+         WHERE id_pengguna IN (?)
+         ORDER BY is_utama DESC, id_rekening ASC`,
+        [sellerIds]
+      );
+      accRows = fetchedAcc;
+    }
+
+    const accMap = new Map();
+    for (const a of accRows) {
+      if (!accMap.has(a.id_pengguna)) accMap.set(a.id_pengguna, []);
+      accMap.get(a.id_pengguna).push({ ...a, is_utama: Number(a.is_utama) ? 1 : 0 });
+    }
+
+    for (const row of rows) {
+      let list = accMap.get(row.id_pengguna) || [];
+      if (!list.length && row.nomor_rekening && row.provider_pencairan) {
+        list = [{
+          id_rekening: null,
+          id_pengguna: row.id_pengguna,
+          metode_pencairan: row.metode_pencairan || 'Bank',
+          provider_pencairan: row.provider_pencairan,
+          nomor_rekening: row.nomor_rekening,
+          atas_nama: row.atas_nama || row.owner_name || '',
+          is_utama: 1
+        }];
+      }
+      row.payout_accounts = list;
+      row.bank_accounts = list.filter((a) => a.metode_pencairan === 'Bank');
+      row.ewallet_accounts = list.filter((a) => a.metode_pencairan === 'E-Wallet');
+      if (list.length) {
+        const primary = list.find((a) => a.is_utama === 1) || list[0];
+        row.metode_pencairan = primary.metode_pencairan;
+        row.provider_pencairan = primary.provider_pencairan;
+        row.nomor_rekening = primary.nomor_rekening;
+        row.atas_nama = primary.atas_nama;
+      }
+    }
+  }
   res.json({ status: 'success', data: rows });
 }));
 
@@ -397,23 +494,25 @@ app.get('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
   );
 
   const profile = profileRows[0] || null;
-  const isRegistered = Boolean(
-    profile &&
-    profile.nama_toko &&
-    profile.provider_pencairan &&
-    profile.nomor_rekening &&
-    profile.atas_nama
-  );
+  const payoutAccounts = await getSellerPayoutAccounts(idPengguna, profile);
+  const bankAccounts = payoutAccounts.filter((a) => a.metode_pencairan === 'Bank');
+  const ewalletAccounts = payoutAccounts.filter((a) => a.metode_pencairan === 'E-Wallet');
+  const isRegistered = Boolean(profile && profile.nama_toko && payoutAccounts.length > 0);
 
   res.json({
     status: 'success',
     is_registered: isRegistered,
     user: userRows[0],
     data: profile
+      ? { ...profile, payout_accounts: payoutAccounts, bank_accounts: bankAccounts, ewallet_accounts: ewalletAccounts }
+      : null,
+    payout_accounts: payoutAccounts,
+    bank_accounts: bankAccounts,
+    ewallet_accounts: ewalletAccounts
   });
 }));
 
-// PUT /sellers/profile/:id_pengguna - register or update seller store & bank/ewallet payout details
+// PUT /sellers/profile/:id_pengguna - register or update seller store & multi bank/ewallet payout accounts
 app.put('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
   await ensureSellerProfileTable();
   const idPengguna = parseInt(req.params.id_pengguna, 10);
@@ -433,10 +532,6 @@ app.put('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
   const kotaToko = String(req.body.kota_toko || '').trim() || 'Purwokerto';
   const alamatToko = String(req.body.alamat_toko || '').trim();
   const noHpToko = String(req.body.no_hp_toko || '').trim();
-  const metodePencairan = req.body.metode_pencairan === 'E-Wallet' ? 'E-Wallet' : 'Bank';
-  const providerPencairan = String(req.body.provider_pencairan || '').trim();
-  const nomorRekening = String(req.body.nomor_rekening || '').replace(/[^0-9]/g, '');
-  const atasNama = String(req.body.atas_nama || '').trim();
   const deskripsiToko = String(req.body.deskripsi_toko || '').trim();
 
   if (namaToko.length < 2) {
@@ -448,66 +543,169 @@ app.put('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
   if (alamatToko.length < 5) {
     return res.status(400).json({ status: 'error', message: 'Alamat lengkap toko / penjemputan wajib diisi.' });
   }
-  if (!providerPencairan) {
-    return res.status(400).json({ status: 'error', message: `Pilih nama ${metodePencairan} pencairan terlebih dahulu.` });
+
+  let rawAccounts;
+  if (Array.isArray(req.body.bank_accounts) || Array.isArray(req.body.ewallet_accounts)) {
+    const banks = Array.isArray(req.body.bank_accounts)
+      ? req.body.bank_accounts.map((a) => ({ ...a, metode_pencairan: 'Bank' }))
+      : [];
+    const ewallets = Array.isArray(req.body.ewallet_accounts)
+      ? req.body.ewallet_accounts.map((a) => ({ ...a, metode_pencairan: 'E-Wallet' }))
+      : [];
+    rawAccounts = [...banks, ...ewallets];
+  } else if (Array.isArray(req.body.payout_accounts)) {
+    rawAccounts = req.body.payout_accounts;
+  } else {
+    rawAccounts = [{
+      metode_pencairan: req.body.metode_pencairan,
+      provider_pencairan: req.body.provider_pencairan,
+      nomor_rekening: req.body.nomor_rekening,
+      atas_nama: req.body.atas_nama,
+      is_utama: 1
+    }];
   }
-  if (nomorRekening.length < 6) {
+
+  if (!rawAccounts.length) {
     return res.status(400).json({
       status: 'error',
-      message: `Nomor ${metodePencairan === 'Bank' ? 'rekening' : 'HP E-Wallet'} minimal 6 digit angka.`
+      message: 'Minimal 1 rekening Bank atau akun E-Wallet pencairan dana wajib diisi.'
     });
   }
-  if (atasNama.length < 2) {
-    return res.status(400).json({ status: 'error', message: 'Nama pemilik rekening / akun wajib diisi.' });
+  if (rawAccounts.length > 10) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Maksimal 10 rekening Bank / akun E-Wallet pencairan dana.'
+    });
   }
 
-  await db.query(
-    `INSERT INTO profil_penjual
-      (id_pengguna, nama_toko, kota_toko, alamat_toko, no_hp_toko, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, deskripsi_toko)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE
-      nama_toko = VALUES(nama_toko),
-      kota_toko = VALUES(kota_toko),
-      alamat_toko = VALUES(alamat_toko),
-      no_hp_toko = VALUES(no_hp_toko),
-      metode_pencairan = VALUES(metode_pencairan),
-      provider_pencairan = VALUES(provider_pencairan),
-      nomor_rekening = VALUES(nomor_rekening),
-      atas_nama = VALUES(atas_nama),
-      deskripsi_toko = VALUES(deskripsi_toko)`,
-    [
-      idPengguna,
-      namaToko,
-      kotaToko,
-      alamatToko,
-      noHpToko,
-      metodePencairan,
-      providerPencairan,
-      nomorRekening,
-      atasNama,
-      deskripsiToko
-    ]
-  );
+  const normalizedAccounts = [];
+  const seenKeys = new Set();
+  for (let idx = 0; idx < rawAccounts.length; idx++) {
+    const item = rawAccounts[idx] || {};
+    const metode = item.metode_pencairan === 'E-Wallet' ? 'E-Wallet' : 'Bank';
+    const provider = String(item.provider_pencairan || '').trim();
+    const nomor = String(item.nomor_rekening || '').replace(/[^0-9]/g, '');
+    const atasNamaAcc = String(item.atas_nama || '').trim();
+    const labelPos = `Akun #${idx + 1}`;
 
-  // Lengkapi data kontak pengguna apabila sebelumnya masih kosong
-  const curUser = userRows[0];
-  if (!curUser.no_hp || !curUser.alamat || !curUser.kota) {
-    await db.query(
-      `UPDATE pengguna
-       SET no_hp = COALESCE(NULLIF(TRIM(no_hp), ''), ?),
-           kota = COALESCE(NULLIF(TRIM(kota), ''), ?),
-           alamat = COALESCE(NULLIF(TRIM(alamat), ''), ?)
-       WHERE id_pengguna = ?`,
-      [noHpToko, kotaToko, alamatToko, idPengguna]
+    if (!provider) {
+      return res.status(400).json({ status: 'error', message: `${labelPos}: Pilih nama ${metode} pencairan terlebih dahulu.` });
+    }
+    if (nomor.length < 6) {
+      return res.status(400).json({
+        status: 'error',
+        message: `${labelPos}: Nomor ${metode === 'Bank' ? 'rekening' : 'HP E-Wallet'} minimal 6 digit angka.`
+      });
+    }
+    if (atasNamaAcc.length < 2) {
+      return res.status(400).json({ status: 'error', message: `${labelPos}: Nama pemilik rekening / akun wajib diisi.` });
+    }
+
+    const dedupKey = `${metode}|${provider.toLowerCase()}|${nomor}`;
+    if (seenKeys.has(dedupKey)) {
+      return res.status(400).json({
+        status: 'error',
+        message: `${labelPos} (${provider} - ${nomor}) duplikat. Hapus atau gunakan nomor lain.`
+      });
+    }
+    seenKeys.add(dedupKey);
+    normalizedAccounts.push({
+      metode_pencairan: metode,
+      provider_pencairan: provider,
+      nomor_rekening: nomor,
+      atas_nama: atasNamaAcc,
+      is_utama: Number(item.is_utama) ? 1 : 0
+    });
+  }
+
+  let primaryIdx = normalizedAccounts.findIndex((a) => a.is_utama === 1);
+  if (primaryIdx === -1) primaryIdx = 0;
+  normalizedAccounts.forEach((a, i) => {
+    a.is_utama = i === primaryIdx ? 1 : 0;
+  });
+  const primaryAccount = normalizedAccounts[primaryIdx];
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    await conn.query(
+      `INSERT INTO profil_penjual
+        (id_pengguna, nama_toko, kota_toko, alamat_toko, no_hp_toko, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, deskripsi_toko)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+        nama_toko = VALUES(nama_toko),
+        kota_toko = VALUES(kota_toko),
+        alamat_toko = VALUES(alamat_toko),
+        no_hp_toko = VALUES(no_hp_toko),
+        metode_pencairan = VALUES(metode_pencairan),
+        provider_pencairan = VALUES(provider_pencairan),
+        nomor_rekening = VALUES(nomor_rekening),
+        atas_nama = VALUES(atas_nama),
+        deskripsi_toko = VALUES(deskripsi_toko)`,
+      [
+        idPengguna,
+        namaToko,
+        kotaToko,
+        alamatToko,
+        noHpToko,
+        primaryAccount.metode_pencairan,
+        primaryAccount.provider_pencairan,
+        primaryAccount.nomor_rekening,
+        primaryAccount.atas_nama,
+        deskripsiToko
+      ]
     );
+
+    await conn.query('DELETE FROM rekening_penjual WHERE id_pengguna = ?', [idPengguna]);
+
+    const insertValues = normalizedAccounts.map((acc) => [
+      idPengguna,
+      acc.metode_pencairan,
+      acc.provider_pencairan,
+      acc.nomor_rekening,
+      acc.atas_nama,
+      acc.is_utama
+    ]);
+    await conn.query(
+      `INSERT INTO rekening_penjual (id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama)
+       VALUES ?`,
+      [insertValues]
+    );
+
+    // Lengkapi data kontak pengguna apabila sebelumnya masih kosong
+    const curUser = userRows[0];
+    if (!curUser.no_hp || !curUser.alamat || !curUser.kota) {
+      await conn.query(
+        `UPDATE pengguna
+         SET no_hp = COALESCE(NULLIF(TRIM(no_hp), ''), ?),
+             kota = COALESCE(NULLIF(TRIM(kota), ''), ?),
+             alamat = COALESCE(NULLIF(TRIM(alamat), ''), ?)
+         WHERE id_pengguna = ?`,
+        [noHpToko, kotaToko, alamatToko, idPengguna]
+      );
+    }
+
+    await conn.commit();
+  } catch (txErr) {
+    await conn.rollback();
+    throw txErr;
+  } finally {
+    conn.release();
   }
 
   const [rows] = await db.query('SELECT * FROM profil_penjual WHERE id_pengguna = ? LIMIT 1', [idPengguna]);
+  const savedAccounts = await getSellerPayoutAccounts(idPengguna, rows[0]);
+  const savedBanks = savedAccounts.filter((a) => a.metode_pencairan === 'Bank');
+  const savedEwallets = savedAccounts.filter((a) => a.metode_pencairan === 'E-Wallet');
   res.json({
     status: 'success',
     is_registered: true,
-    message: 'Profil toko & rekening pencairan berhasil disimpan!',
-    data: rows[0]
+    message: `Profil toko & ${savedAccounts.length} akun pencairan berhasil disimpan!`,
+    data: { ...rows[0], payout_accounts: savedAccounts, bank_accounts: savedBanks, ewallet_accounts: savedEwallets },
+    payout_accounts: savedAccounts,
+    bank_accounts: savedBanks,
+    ewallet_accounts: savedEwallets
   });
 }));
 

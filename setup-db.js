@@ -65,10 +65,34 @@ async function setupDatabase() {
         no_hp VARCHAR(20) NOT NULL,
         alamat TEXT NOT NULL,
         opsi_pengiriman VARCHAR(100) NOT NULL,
+        kurir VARCHAR(60) DEFAULT NULL,
+        no_resi VARCHAR(100) DEFAULT NULL,
         metode_pembayaran VARCHAR(50) NOT NULL,
         kode_voucher VARCHAR(30) DEFAULT '',
         total_harga INT(11) NOT NULL,
+        subtotal_barang INT(11) DEFAULT 0,
+        ongkos_kirim INT(11) DEFAULT 0,
+        biaya_layanan INT(11) DEFAULT 0,
+        komisi_persen DECIMAL(5,2) DEFAULT 0,
+        komisi_platform INT(11) DEFAULT 0,
+        dana_bersih_seller INT(11) DEFAULT 0,
+        status_pencairan VARCHAR(40) DEFAULT 'Menunggu Selesai',
+        dicairkan_pada DATETIME DEFAULT NULL,
+        catatan_pencairan TEXT DEFAULT NULL,
+        iris_reference_no VARCHAR(80) DEFAULT NULL,
+        iris_status VARCHAR(40) DEFAULT NULL,
+        iris_error TEXT DEFAULT NULL,
         status_pesanan VARCHAR(50) DEFAULT 'Menunggu diproses',
+        status_pembayaran VARCHAR(40) DEFAULT 'Belum Bayar',
+        bukti_pembayaran VARCHAR(255) DEFAULT NULL,
+        catatan_pembayaran TEXT DEFAULT NULL,
+        divalidasi_pada DATETIME DEFAULT NULL,
+        kota_pembeli VARCHAR(50) DEFAULT NULL,
+        approval_code VARCHAR(40) DEFAULT NULL,
+        qris_expires_at DATETIME DEFAULT NULL,
+        midtrans_url VARCHAR(500) DEFAULT NULL,
+        qris_url VARCHAR(500) DEFAULT NULL,
+        qris_string TEXT DEFAULT NULL,
         tanggal_pesan DATETIME DEFAULT CURRENT_TIMESTAMP(),
         KEY id_pengguna (id_pengguna),
         CONSTRAINT pesanan_ibfk_1
@@ -76,6 +100,81 @@ async function setupDatabase() {
           ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
     `);
+
+    const [pesananCols] = await connection.query('SHOW COLUMNS FROM pesanan');
+    const colSet = new Set(pesananCols.map((c) => c.Field));
+    if (!colSet.has('status_pembayaran')) {
+      await connection.query("ALTER TABLE pesanan ADD COLUMN status_pembayaran VARCHAR(40) DEFAULT 'Belum Bayar' AFTER status_pesanan");
+    }
+    if (!colSet.has('bukti_pembayaran')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN bukti_pembayaran VARCHAR(255) DEFAULT NULL AFTER status_pembayaran');
+    }
+    if (!colSet.has('catatan_pembayaran')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN catatan_pembayaran TEXT DEFAULT NULL AFTER bukti_pembayaran');
+    }
+    if (!colSet.has('divalidasi_pada')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN divalidasi_pada DATETIME DEFAULT NULL AFTER catatan_pembayaran');
+    }
+    if (!colSet.has('kota_pembeli')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN kota_pembeli VARCHAR(50) DEFAULT NULL AFTER alamat');
+    }
+    if (!colSet.has('approval_code')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN approval_code VARCHAR(40) DEFAULT NULL AFTER kota_pembeli');
+    }
+    if (!colSet.has('qris_expires_at')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN qris_expires_at DATETIME DEFAULT NULL AFTER approval_code');
+    }
+    if (!colSet.has('midtrans_url')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN midtrans_url VARCHAR(500) DEFAULT NULL AFTER qris_expires_at');
+    }
+    if (!colSet.has('qris_url')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN qris_url VARCHAR(500) DEFAULT NULL AFTER midtrans_url');
+    }
+    if (!colSet.has('qris_string')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN qris_string TEXT DEFAULT NULL AFTER qris_url');
+    }
+    if (!colSet.has('kurir')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN kurir VARCHAR(60) DEFAULT NULL AFTER opsi_pengiriman');
+    }
+    if (!colSet.has('no_resi')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN no_resi VARCHAR(100) DEFAULT NULL AFTER kurir');
+    }
+    if (!colSet.has('subtotal_barang')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN subtotal_barang INT(11) DEFAULT 0 AFTER total_harga');
+    }
+    if (!colSet.has('ongkos_kirim')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN ongkos_kirim INT(11) DEFAULT 0 AFTER subtotal_barang');
+    }
+    if (!colSet.has('biaya_layanan')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN biaya_layanan INT(11) DEFAULT 0 AFTER ongkos_kirim');
+    }
+    if (!colSet.has('komisi_persen')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN komisi_persen DECIMAL(5,2) DEFAULT 0 AFTER biaya_layanan');
+    }
+    if (!colSet.has('komisi_platform')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN komisi_platform INT(11) DEFAULT 0 AFTER komisi_persen');
+    }
+    if (!colSet.has('dana_bersih_seller')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN dana_bersih_seller INT(11) DEFAULT 0 AFTER komisi_platform');
+    }
+    if (!colSet.has('status_pencairan')) {
+      await connection.query("ALTER TABLE pesanan ADD COLUMN status_pencairan VARCHAR(40) DEFAULT 'Menunggu Selesai' AFTER dana_bersih_seller");
+    }
+    if (!colSet.has('dicairkan_pada')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN dicairkan_pada DATETIME DEFAULT NULL AFTER status_pencairan');
+    }
+    if (!colSet.has('catatan_pencairan')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN catatan_pencairan TEXT DEFAULT NULL AFTER dicairkan_pada');
+    }
+    if (!colSet.has('iris_reference_no')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN iris_reference_no VARCHAR(80) DEFAULT NULL AFTER catatan_pencairan');
+    }
+    if (!colSet.has('iris_status')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN iris_status VARCHAR(40) DEFAULT NULL AFTER iris_reference_no');
+    }
+    if (!colSet.has('iris_error')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN iris_error TEXT DEFAULT NULL AFTER iris_status');
+    }
 
     // 4. Tabel detail_pesanan (relasi ke pesanan & produk)
     await connection.query(`
@@ -154,7 +253,77 @@ async function setupDatabase() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
     `);
 
-    console.log(`✅ Database ${dbName} beserta tabel (pengguna, produk, pesanan, detail_pesanan, favorit, keranjang, profil_penjual) siap digunakan!`);
+    // 8. Tabel rekening_penjual (multi akun Bank & E-Wallet per penjual)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS rekening_penjual (
+        id_rekening INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        id_pengguna INT(11) NOT NULL,
+        metode_pencairan ENUM('Bank', 'E-Wallet') NOT NULL DEFAULT 'Bank',
+        provider_pencairan VARCHAR(50) NOT NULL,
+        nomor_rekening VARCHAR(50) NOT NULL,
+        atas_nama VARCHAR(100) NOT NULL,
+        is_utama TINYINT(1) DEFAULT 0,
+        dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP(),
+        KEY id_pengguna (id_pengguna),
+        CONSTRAINT rekening_penjual_ibfk_1
+          FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna)
+          ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `);
+
+    // Backfill rekening utama dari profil_penjual jika belum tercatat di rekening_penjual
+    await connection.query(`
+      INSERT INTO rekening_penjual (id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama)
+      SELECT pp.id_pengguna, pp.metode_pencairan, pp.provider_pencairan, pp.nomor_rekening, pp.atas_nama, 1
+      FROM profil_penjual pp
+      LEFT JOIN rekening_penjual rp ON rp.id_pengguna = pp.id_pengguna
+      WHERE rp.id_rekening IS NULL
+        AND pp.nomor_rekening IS NOT NULL
+        AND TRIM(pp.nomor_rekening) <> ''
+    `);
+
+    // 9. Tabel notifikasi (sinkronisasi lonceng notifikasi per pengguna)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS notifikasi (
+        id_notifikasi INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        id_pengguna INT(11) NOT NULL,
+        judul VARCHAR(150) NOT NULL,
+        pesan TEXT NOT NULL,
+        ikon VARCHAR(40) DEFAULT 'bell',
+        dibaca TINYINT(1) DEFAULT 0,
+        tanggal_dibuat DATETIME DEFAULT CURRENT_TIMESTAMP(),
+        KEY idx_notif_user (id_pengguna),
+        CONSTRAINT notifikasi_ibfk_1
+          FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna)
+          ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `);
+
+    // 10. Tabel tanya_jawab (diskusi Q&A publik produk antara pembeli dan penjual)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS tanya_jawab (
+        id_qa INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        id_produk INT(11) NOT NULL,
+        id_penanya INT(11) DEFAULT NULL,
+        nama_penanya VARCHAR(100) NOT NULL,
+        pertanyaan TEXT NOT NULL,
+        jawaban TEXT DEFAULT NULL,
+        dijawab_oleh VARCHAR(100) DEFAULT NULL,
+        id_penjawab INT(11) DEFAULT NULL,
+        dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP(),
+        dijawab_pada DATETIME DEFAULT NULL,
+        KEY idx_qa_produk (id_produk),
+        KEY idx_qa_penanya (id_penanya),
+        CONSTRAINT tanya_jawab_ibfk_1
+          FOREIGN KEY (id_produk) REFERENCES produk(id_produk)
+          ON DELETE CASCADE,
+        CONSTRAINT tanya_jawab_ibfk_2
+          FOREIGN KEY (id_penanya) REFERENCES pengguna(id_pengguna)
+          ON DELETE SET NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `);
+
+    console.log(`✅ Database ${dbName} beserta tabel (pengguna, produk, pesanan, detail_pesanan, favorit, keranjang, profil_penjual, rekening_penjual, notifikasi, tanya_jawab) siap digunakan!`);
   } catch (error) {
     console.error('❌ Terjadi kesalahan:', error.message);
   } finally {

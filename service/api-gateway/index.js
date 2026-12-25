@@ -67,6 +67,8 @@ app.use(buildProxy('/api/products', SERVICES.productService, '/products'));
 app.use(buildProxy('/api/favorites', SERVICES.productService, '/favorites'));
 app.use(buildProxy('/api/orders', SERVICES.orderService, '/orders'));
 app.use(buildProxy('/api/cart', SERVICES.orderService, '/cart'));
+app.use(buildProxy('/api/payment', SERVICES.orderService, '/payment'));
+app.use(buildProxy('/api/notifications', SERVICES.orderService, '/notifications'));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -114,19 +116,35 @@ function computeDashboardStats(users, sellers, products, orders) {
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
   const activeOrders = orders.filter((o) => o.status_pesanan !== 'Dibatalkan');
+  const paidActiveOrders = activeOrders.filter((o) => o.status_pembayaran === 'Tervalidasi');
   const completedOrders = orders.filter((o) => o.status_pesanan === 'Selesai' || o.status_pesanan === 'Pesanan Selesai');
   const openOrders = orders.filter((o) => !['Selesai', 'Pesanan Selesai', 'Dibatalkan'].includes(o.status_pesanan));
 
-  const totalRevenue = activeOrders.reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
-  const completedRevenue = completedOrders.reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
-  const monthRevenue = activeOrders
+  const getOrderAdminRevenue = (o) => Number(o.komisi_platform || 0) + Number(o.biaya_layanan || 0);
+  const grossTransactionVolume = activeOrders.reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
+  const totalRevenue = paidActiveOrders.reduce((sum, o) => sum + getOrderAdminRevenue(o), 0);
+  const completedRevenue = completedOrders
+    .filter((o) => o.status_pembayaran === 'Tervalidasi')
+    .reduce((sum, o) => sum + getOrderAdminRevenue(o), 0);
+  const monthRevenue = paidActiveOrders
     .filter((o) => {
       const d = new Date(o.tanggal_pesan);
       if (Number.isNaN(d.getTime())) return false;
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       return key === currentMonthKey;
     })
-    .reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
+    .reduce((sum, o) => sum + getOrderAdminRevenue(o), 0);
+
+  const isCodOrder = (o) => String(o.metode_pembayaran || '').toUpperCase().includes('COD');
+  const escrowHeldBalance = paidActiveOrders
+    .filter((o) => !isCodOrder(o) && !['Sudah Dicairkan', 'Dibatalkan', 'COD'].includes(o.status_pencairan || ''))
+    .reduce((sum, o) => sum + Number(o.dana_bersih_seller || 0), 0);
+  const readyPayoutBalance = paidActiveOrders
+    .filter((o) => o.status_pencairan === 'Siap Dicairkan')
+    .reduce((sum, o) => sum + Number(o.dana_bersih_seller || 0), 0);
+  const disbursedBalance = paidActiveOrders
+    .filter((o) => o.status_pencairan === 'Sudah Dicairkan')
+    .reduce((sum, o) => sum + Number(o.dana_bersih_seller || 0), 0);
 
   const soldOutProducts = products.filter((p) => Number(p.terjual) === 1).length;
   const verifiedProducts = products.filter((p) => Number(p.terverifikasi) === 1).length;
@@ -135,24 +153,25 @@ function computeDashboardStats(users, sellers, products, orders) {
     ? Math.round(products.reduce((sum, p) => sum + Number(p.kondisi_persen || 0), 0) / products.length)
     : 0;
 
-  // Last 6 months series
+  // Last 6 months series (pendapatan bersih platform per bulan)
   const monthBuckets = [];
   const bucketMap = new Map();
   for (let i = 5; i >= 0; i -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const bucket = { key, label: MONTH_NAMES_ID[d.getMonth()], value: 0, orders: 0 };
+    const bucket = { key, label: MONTH_NAMES_ID[d.getMonth()], value: 0, orders: 0, gross: 0 };
     monthBuckets.push(bucket);
     bucketMap.set(key, bucket);
   }
 
-  for (const order of activeOrders) {
+  for (const order of paidActiveOrders) {
     const d = new Date(order.tanggal_pesan);
     if (Number.isNaN(d.getTime())) continue;
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const bucket = bucketMap.get(key);
     if (bucket) {
-      bucket.value += Number(order.total_harga || 0);
+      bucket.value += getOrderAdminRevenue(order);
+      bucket.gross += Number(order.total_harga || 0);
       bucket.orders += 1;
     }
   }
@@ -199,6 +218,10 @@ function computeDashboardStats(users, sellers, products, orders) {
       totalRevenue,
       completedRevenue,
       monthRevenue,
+      grossTransactionVolume,
+      escrowHeldBalance,
+      readyPayoutBalance,
+      disbursedBalance,
       totalCo2Saved,
       avgCondition
     },
@@ -284,7 +307,7 @@ app.use('/assets', express.static(path.join(ROOT_DIR, 'assets')));
 app.use('/uploads', express.static(path.join(ROOT_DIR, 'public', 'uploads')));
 app.use('/public/uploads', express.static(path.join(ROOT_DIR, 'public', 'uploads')));
 
-const SAFE_ROOT_FILES = ['index.html', 'seller.html', 'profil.html', 'styles.css', 'seller.css'];
+const SAFE_ROOT_FILES = ['index.html', 'checkout.html', 'seller.html', 'profil.html', 'styles.css', 'seller.css'];
 app.get('/', (req, res) => {
   res.sendFile(path.join(ROOT_DIR, 'index.html'));
 });

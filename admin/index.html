@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - ReUse Market</title>
     <meta name="description" content="Admin dashboard untuk mengelola platform ReUse Market.">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="../assets/vendor/tailwindcss.js"></script>
+    <script src="../assets/vendor/lucide.min.js"></script>
     <script>
         tailwind.config = { theme: { extend: { colors: { brand: { 50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',800:'#166534',900:'#14532d' } } } } }
     </script>
@@ -120,7 +120,7 @@
                     <span class="badge badge-green text-[10px]" id="kpi-rev-sub">0 selesai</span>
                 </div>
                 <p class="text-xl font-extrabold text-white" id="kpi-revenue-val">Rp 0</p>
-                <p class="text-xs text-slate-500 mt-1">Total Pendapatan</p>
+                <p class="text-xs text-slate-500 mt-1">Pendapatan Admin (Komisi + Layanan)</p>
             </div>
             <div class="kpi-card kpi-red" onclick="showSection('products')">
                 <div class="flex items-start justify-between mb-3">
@@ -322,8 +322,10 @@
                 <p class="text-xs text-slate-500 mt-1">Pantau dan perbarui status pesanan dari seluruh pembeli</p>
             </div>
             <div class="flex items-center gap-3 flex-wrap">
-                <select id="order-status-filter" onchange="renderOrders()" class="form-input py-2 text-xs w-48">
+                <select id="order-status-filter" onchange="renderOrders()" class="form-input py-2 text-xs w-52">
                     <option value="">Semua Status</option>
+                    <option value="Menunggu Pembayaran">Menunggu Pembayaran</option>
+                    <option value="Menunggu Validasi Pembayaran">Menunggu Validasi Pembayaran</option>
                     <option value="Pending">Pending</option>
                     <option value="Menunggu diproses">Menunggu diproses</option>
                     <option value="Diproses">Diproses</option>
@@ -347,9 +349,9 @@
                             <th>Kode Pesanan</th>
                             <th>Pembeli</th>
                             <th>Produk</th>
-                            <th>Total</th>
+                            <th>Rincian Dana (Rekber)</th>
                             <th>Metode &amp; Tanggal</th>
-                            <th>Status</th>
+                            <th>Status &amp; Pencairan</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -419,15 +421,15 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="bg-[#1e2130] border border-[#2a2d3e] rounded-2xl p-5 flex items-center gap-4">
                 <div class="w-10 h-10 rounded-xl bg-brand-600/20 flex items-center justify-center shrink-0"><i data-lucide="wallet" class="w-5 h-5 text-brand-400"></i></div>
-                <div><p class="text-xs text-slate-500">Pendapatan Selesai</p><p class="text-lg font-extrabold text-white mt-0.5" id="report-total-rev">Rp 0</p></div>
+                <div><p class="text-xs text-slate-500">Pendapatan Bersih Admin (Komisi + Layanan)</p><p class="text-lg font-extrabold text-white mt-0.5" id="report-total-rev">Rp 0</p></div>
             </div>
             <div class="bg-[#1e2130] border border-[#2a2d3e] rounded-2xl p-5 flex items-center gap-4">
-                <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0"><i data-lucide="receipt" class="w-5 h-5 text-amber-400"></i></div>
-                <div><p class="text-xs text-slate-500">Jumlah Transaksi</p><p class="text-lg font-extrabold text-white mt-0.5" id="report-total-trx">0 Transaksi</p></div>
+                <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0"><i data-lucide="landmark" class="w-5 h-5 text-amber-400"></i></div>
+                <div><p class="text-xs text-slate-500">Dana Siap Dicairkan ke Seller</p><p class="text-lg font-extrabold text-amber-400 mt-0.5" id="report-total-trx">Rp 0</p></div>
             </div>
             <div class="bg-[#1e2130] border border-[#2a2d3e] rounded-2xl p-5 flex items-center gap-4">
                 <div class="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center shrink-0"><i data-lucide="trending-up" class="w-5 h-5 text-purple-400"></i></div>
-                <div><p class="text-xs text-slate-500">Rata-rata Nilai Pesanan</p><p class="text-lg font-extrabold text-white mt-0.5" id="report-avg">Rp 0</p></div>
+                <div><p class="text-xs text-slate-500">Omzet Transaksi Kotor (GMV)</p><p class="text-lg font-extrabold text-white mt-0.5" id="report-avg">Rp 0</p></div>
             </div>
         </div>
         <div class="bg-[#1e2130] border border-[#2a2d3e] rounded-2xl overflow-hidden">
@@ -436,13 +438,13 @@
                     <thead>
                         <tr>
                             <th>Tanggal</th>
-                            <th>Kode Pesanan</th>
+                            <th>Kode</th>
                             <th>Produk</th>
                             <th>Penjual</th>
-                            <th>Pembeli</th>
-                            <th>Qty</th>
-                            <th>Total</th>
-                            <th>Status</th>
+                            <th>Total Bayar</th>
+                            <th>Pendapatan Admin</th>
+                            <th>Hak Seller</th>
+                            <th>Status &amp; Pencairan</th>
                         </tr>
                     </thead>
                     <tbody id="reports-table-body"></tbody>
@@ -464,6 +466,23 @@
                 <div><label class="form-label">Email Kontak Admin</label><input type="email" id="set-admin-email" value="admin@reusemarket.id" class="form-input"></div>
                 <div><label class="form-label">Tarif Ongkir per KM (Rp)</label><input type="number" id="set-ongkir" value="3000" class="form-input"></div>
                 <div><label class="form-label">Gratis Ongkir (KM pertama)</label><input type="number" id="set-free-km" value="3" class="form-input"></div>
+                <div class="pt-3 border-t border-[#2a2d3e] space-y-3">
+                    <h5 class="text-xs font-bold text-brand-400 uppercase tracking-wider">Pengaturan Full Rekber &amp; Komisi</h5>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label class="form-label">Komisi Penjual (%)</label><input type="number" id="set-commission" min="0" max="50" step="0.5" value="5" class="form-input"></div>
+                        <div><label class="form-label">Biaya Layanan Pembeli (Rp, 0 = Promo Awal)</label><input type="number" id="set-service-fee" min="0" step="500" value="0" class="form-input"></div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div><label class="form-label">Bank Rekber</label><input type="text" id="set-escrow-bank-provider" value="BCA" class="form-input"></div>
+                        <div><label class="form-label">No. Rek Bank</label><input type="text" id="set-escrow-bank-number" value="8801081234567890" class="form-input"></div>
+                        <div><label class="form-label">Atas Nama Bank</label><input type="text" id="set-escrow-bank-holder" value="ReUse Market Indonesia (Rekber)" class="form-input"></div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div><label class="form-label">E-Wallet Rekber</label><input type="text" id="set-escrow-ewallet-provider" value="DANA" class="form-input"></div>
+                        <div><label class="form-label">No. E-Wallet</label><input type="text" id="set-escrow-ewallet-number" value="081234567890" class="form-input"></div>
+                        <div><label class="form-label">Atas Nama E-Wallet</label><input type="text" id="set-escrow-ewallet-holder" value="ReUse Market Indonesia (Rekber)" class="form-input"></div>
+                    </div>
+                </div>
                 <div><label class="form-label">Pesan Mode Maintenance</label><textarea id="set-maint-msg" rows="2" placeholder="Platform sedang dalam pemeliharaan..." class="form-input"></textarea></div>
                 <button onclick="saveGeneralSettings()" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl transition-colors">Simpan Perubahan</button>
             </div>
@@ -838,6 +857,8 @@ function orderStatusBadge(s) {
         'Pesanan Selesai': 'badge-green',
         'Dalam Pengiriman': 'badge-blue',
         'Dikonfirmasi & Dikemas': 'badge-purple',
+        'Menunggu Validasi Pembayaran': 'badge-purple',
+        'Menunggu Pembayaran': 'badge-amber',
         'Diproses': 'badge-amber',
         'Menunggu diproses': 'badge-amber',
         'Pending': 'badge-amber',
@@ -931,7 +952,7 @@ function updateNavCounts() {
     document.getElementById('kpi-orders-val').textContent = ordersData.length;
     document.getElementById('kpi-orders-sub').textContent = openCount + ' aktif';
     document.getElementById('kpi-revenue-val').textContent = formatCompactRp(k.totalRevenue || 0);
-    document.getElementById('kpi-rev-sub').textContent = (k.completedOrders || 0) + ' selesai';
+    document.getElementById('kpi-rev-sub').textContent = 'Siap cair: ' + formatCompactRp(k.readyPayoutBalance || 0);
     document.getElementById('kpi-outofstock-val').textContent = productsData.filter(function (p) { return Number(p.terjual) === 1; }).length;
 }
 
@@ -1105,8 +1126,21 @@ function renderSellers() {
         }).join(', ');
         const safeNameAttr = escapeHtml(s.nama_penjual);
 
-        const payoutInfo = (s.provider_pencairan && s.nomor_rekening)
-            ? '<p class="text-[10px] text-brand-400 mt-0.5 font-mono">' + escapeHtml(s.provider_pencairan) + ' • ' + escapeHtml(s.nomor_rekening) + '</p>'
+        const payoutAccounts = Array.isArray(s.payout_accounts) && s.payout_accounts.length
+            ? s.payout_accounts
+            : ((s.provider_pencairan && s.nomor_rekening)
+                ? [{ metode_pencairan: s.metode_pencairan || 'Bank', provider_pencairan: s.provider_pencairan, nomor_rekening: s.nomor_rekening, is_utama: 1 }]
+                : []);
+        const payoutInfo = payoutAccounts.length
+            ? payoutAccounts.map(function (acc) {
+                var tipeLabel = acc.metode_pencairan === 'E-Wallet' ? 'E-Wallet' : 'Bank';
+                var utamaTag = Number(acc.is_utama) === 1 && payoutAccounts.length > 1
+                    ? ' <span class="text-emerald-400 font-semibold">(Utama)</span>'
+                    : '';
+                return '<p class="text-[10px] text-brand-400 mt-0.5 font-mono">' +
+                    escapeHtml(tipeLabel) + ' • ' + escapeHtml(acc.provider_pencairan) + ' • ' + escapeHtml(acc.nomor_rekening) + utamaTag +
+                    '</p>';
+            }).join('')
             : '<p class="text-[10px] text-slate-500 mt-0.5">Rekening belum diisi</p>';
 
         return '<tr>' +
@@ -1392,6 +1426,16 @@ function deleteProduct(id) {
 }
 
 // ====== ORDERS ======
+function payoutStatusBadge(o) {
+    if (o.status_pesanan === 'Dibatalkan') return '<span class="badge badge-red">Dibatalkan</span>';
+    if (String(o.metode_pembayaran || '').toUpperCase().includes('COD')) return '<span class="badge badge-blue">Tunai COD</span>';
+    const st = o.status_pencairan || 'Menunggu Selesai';
+    if (st === 'Sudah Dicairkan') return '<span class="badge badge-green">Sudah Dicairkan</span>';
+    if (st === 'Diproses Iris') return '<span class="badge badge-blue">Diproses Iris</span>';
+    if (st === 'Siap Dicairkan') return '<span class="badge badge-amber">Siap Dicairkan</span>';
+    return '<span class="badge badge-slate">Ditampung Rekber</span>';
+}
+
 function renderOrders() {
     const sf = document.getElementById('order-status-filter')?.value || '';
     const q = (document.getElementById('order-search')?.value || '').toLowerCase();
@@ -1411,24 +1455,49 @@ function renderOrders() {
     }
 
     tbody.innerHTML = list.map(function (o) {
+        const isCod = String(o.metode_pembayaran || '').toUpperCase().includes('COD');
+        const isGateway = /midtrans|qris/i.test(String(o.metode_pembayaran || ''));
+        const needsVerify = !isCod && o.status_pembayaran === 'Menunggu Validasi' && Boolean(o.bukti_pembayaran) && o.status_pesanan !== 'Dibatalkan';
+        const needsPayout = !isCod && o.status_pencairan === 'Siap Dicairkan';
+        const canRetryIris = !isCod && isGateway && ['Siap Dicairkan', 'Diproses Iris'].includes(o.status_pencairan || '');
+
         let actionBtn = '';
-        if (['Pending', 'Menunggu diproses', 'Diproses', 'Dikonfirmasi & Dikemas'].includes(o.status_pesanan)) {
-            actionBtn = '<button class="btn-action" title="Kirim ke Kurir" onclick="updateOrderStatus(' + o.id_pesanan + ', \'Dalam Pengiriman\')"><i data-lucide="truck" class="w-3.5 h-3.5 text-blue-400"></i></button>';
+        if (needsVerify) {
+            actionBtn += '<button class="btn-action" title="Validasi Transfer Rekber" onclick="approveOrderPayment(' + o.id_pesanan + ')"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-brand-400"></i></button>';
+        }
+        if (canRetryIris) {
+            actionBtn += '<button class="btn-action" title="Cairkan via Midtrans Iris" onclick="triggerIrisPayout(' + o.id_pesanan + ')"><i data-lucide="send" class="w-3.5 h-3.5 text-indigo-400"></i></button>';
+        }
+        if (needsPayout) {
+            actionBtn += '<button class="btn-action" title="Tandai Dicairkan Manual" onclick="disburseOrderPayout(' + o.id_pesanan + ')"><i data-lucide="wallet" class="w-3.5 h-3.5 text-amber-400"></i></button>';
+        }
+        if (['Pending', 'Menunggu diproses', 'Diproses', 'Dikonfirmasi & Dikemas'].includes(o.status_pesanan) && (o.status_pembayaran === 'Tervalidasi' || isCod)) {
+            actionBtn += '<button class="btn-action" title="Kirim ke Kurir" onclick="updateOrderStatus(' + o.id_pesanan + ', \'Dalam Pengiriman\')"><i data-lucide="truck" class="w-3.5 h-3.5 text-blue-400"></i></button>';
         } else if (o.status_pesanan === 'Dalam Pengiriman') {
-            actionBtn = '<button class="btn-action" title="Tandai Selesai" onclick="updateOrderStatus(' + o.id_pesanan + ', \'Selesai\')"><i data-lucide="check-check" class="w-3.5 h-3.5 text-brand-400"></i></button>';
+            actionBtn += '<button class="btn-action" title="Tandai Selesai" onclick="updateOrderStatus(' + o.id_pesanan + ', \'Selesai\')"><i data-lucide="check-check" class="w-3.5 h-3.5 text-brand-400"></i></button>';
         }
         const canCancel = !['Selesai', 'Pesanan Selesai', 'Dibatalkan', 'Dalam Pengiriman'].includes(o.status_pesanan);
         const cancelBtn = canCancel
             ? '<button class="btn-action danger" title="Batalkan" onclick="cancelOrder(' + o.id_pesanan + ')"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>'
             : '';
 
+        const payBadge = o.status_pembayaran
+            ? ' • <span class="text-[10px] font-semibold ' + (o.status_pembayaran === 'Tervalidasi' ? 'text-brand-400' : (o.status_pembayaran === 'Menunggu Validasi' ? 'text-blue-400' : 'text-amber-400')) + '">' + escapeHtml(o.status_pembayaran) + '</span>'
+            : '';
+
+        const adminRev = Number(o.pendapatan_admin !== undefined ? o.pendapatan_admin : (Number(o.komisi_platform || 0) + Number(o.biaya_layanan || 0)));
+        const sellerHak = Number(o.dana_bersih_seller || 0);
+        const irisNote = o.iris_reference_no
+            ? '<p class="text-[10px] font-mono text-indigo-400 mt-0.5">' + escapeHtml(o.iris_reference_no) + (o.iris_status ? ' (' + escapeHtml(o.iris_status) + ')' : '') + '</p>'
+            : (o.iris_error ? '<p class="text-[10px] text-amber-400 mt-0.5 max-w-[140px] truncate" title="' + escapeHtml(o.iris_error) + '">Iris: ' + escapeHtml(o.iris_error) + '</p>' : '');
+
         return '<tr>' +
             '<td class="text-xs font-mono text-brand-400 font-semibold">' + escapeHtml(o.kode_pesanan) + '</td>' +
             '<td><p class="text-xs text-white font-medium">' + escapeHtml(o.nama_penerima || o.user_name || '-') + '</p><p class="text-[11px] text-slate-500">' + escapeHtml(o.no_hp || '-') + '</p></td>' +
             '<td class="text-xs text-slate-300 max-w-[200px] truncate">' + escapeHtml(o.product_summary || '-') + '</td>' +
-            '<td class="text-xs font-semibold text-white">' + formatRp(o.total_harga) + '</td>' +
-            '<td><p class="text-xs text-slate-300">' + escapeHtml(o.metode_pembayaran || '-') + '</p><p class="text-[11px] text-slate-500">' + formatDate(o.tanggal_pesan) + '</p></td>' +
-            '<td>' + orderStatusBadge(o.status_pesanan) + '</td>' +
+            '<td><p class="text-xs font-semibold text-white">' + formatRp(o.total_harga) + '</p><p class="text-[10px] text-slate-400">Admin: ' + formatRp(adminRev) + ' • Seller: ' + formatRp(sellerHak) + '</p></td>' +
+            '<td><p class="text-xs text-slate-300">' + escapeHtml(o.metode_pembayaran || '-') + payBadge + '</p><p class="text-[11px] text-slate-500">' + formatDate(o.tanggal_pesan) + (o.no_resi ? ' • Resi: ' + escapeHtml(o.no_resi) : '') + '</p></td>' +
+            '<td><div class="space-y-1">' + orderStatusBadge(o.status_pesanan) + '<div>' + payoutStatusBadge(o) + '</div>' + irisNote + '</div></td>' +
             '<td><div class="flex items-center gap-2"><button class="btn-action" title="Detail" onclick="viewOrder(' + o.id_pesanan + ')"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>' + actionBtn + cancelBtn + '</div></td>' +
             '</tr>';
     }).join('');
@@ -1439,6 +1508,7 @@ function viewOrder(id) {
     const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
     if (!o) return;
 
+    const isCod = String(o.metode_pembayaran || '').toUpperCase().includes('COD');
     const itemsHtml = (o.items || []).map(function (it) {
         return '<div class="flex justify-between text-xs py-1">' +
             '<span class="text-slate-300">' + escapeHtml(it.nama_barang) + ' <span class="text-slate-500">x' + Number(it.jumlah || 1) + '</span></span>' +
@@ -1446,28 +1516,140 @@ function viewOrder(id) {
             '</div>';
     }).join('') || '<p class="text-xs text-slate-500">Tidak ada item.</p>';
 
+    const proofBlock = o.bukti_pembayaran
+        ? '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1.5">Bukti Pembayaran ke Rekber (' + escapeHtml(o.status_pembayaran || '-') + ')</span>' +
+          '<div class="flex items-center gap-3"><a href="' + escapeHtml(resolveAdminImageUrl(o.bukti_pembayaran)) + '" target="_blank" rel="noopener"><img src="' + escapeHtml(resolveAdminImageUrl(o.bukti_pembayaran)) + '" class="w-16 h-16 rounded-lg object-cover border border-[#2a2d3e]"></a>' +
+          '<div class="text-xs text-slate-300 flex-1">' + (o.catatan_pembayaran ? '<p>' + escapeHtml(o.catatan_pembayaran) + '</p>' : '') + '<a href="' + escapeHtml(resolveAdminImageUrl(o.bukti_pembayaran)) + '" target="_blank" rel="noopener" class="text-brand-400 hover:underline text-[11px]">Lihat Gambar Bukti</a></div></div></div>'
+        : '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Status Pembayaran</span><span class="text-xs text-slate-300">' + escapeHtml(o.status_pembayaran || '-') + '</span></div>';
+
+    const sellerAccounts = [];
+    (o.seller_payouts || []).forEach(function (sp) {
+        const list = Array.isArray(sp.accounts) && sp.accounts.length ? sp.accounts : [sp];
+        list.forEach(function (a) {
+            if (a && a.nomor_rekening) {
+                sellerAccounts.push('<div class="text-[11px] text-slate-300 bg-[#141724] px-2.5 py-1.5 rounded-lg border border-[#2a2d3e]"><strong>' + escapeHtml(sp.nama_toko || '-') + '</strong> • ' + escapeHtml(a.provider_pencairan || a.metode_pencairan || '-') + ': <span class="font-mono text-brand-400 font-bold">' + escapeHtml(a.nomor_rekening) + '</span> a.n. ' + escapeHtml(a.atas_nama || '-') + '</div>');
+            }
+        });
+    });
+
+    const adminRev = Number(o.pendapatan_admin !== undefined ? o.pendapatan_admin : (Number(o.komisi_platform || 0) + Number(o.biaya_layanan || 0)));
+    const isGateway = /midtrans|qris/i.test(String(o.metode_pembayaran || ''));
+    const needsVerify = !isCod && o.status_pembayaran === 'Menunggu Validasi' && Boolean(o.bukti_pembayaran) && o.status_pesanan !== 'Dibatalkan';
+    const needsPayout = !isCod && o.status_pencairan === 'Siap Dicairkan';
+    const canRetryIris = !isCod && isGateway && ['Siap Dicairkan', 'Diproses Iris'].includes(o.status_pencairan || '');
+    const irisModalBlock = (o.iris_reference_no || o.iris_status || o.iris_error)
+        ? '<div class="py-2 border-b border-[#2a2d3e] space-y-1">' +
+            '<span class="text-xs text-slate-500 block">Log Auto-Payout Midtrans Iris</span>' +
+            (o.iris_reference_no ? '<div class="text-xs text-indigo-300 font-mono">Ref: ' + escapeHtml(o.iris_reference_no) + ' • Status: ' + escapeHtml(o.iris_status || '-') + '</div>' : '') +
+            (o.iris_error ? '<div class="text-[11px] text-amber-400">' + escapeHtml(o.iris_error) + '</div>' : '') +
+          '</div>'
+        : '';
+
     document.getElementById('order-modal-content').innerHTML =
         '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Kode Pesanan</span><span class="text-xs font-mono font-bold text-brand-400">' + escapeHtml(o.kode_pesanan) + '</span></div>' +
         '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Pembeli</span><span class="text-xs font-semibold text-white">' + escapeHtml(o.nama_penerima || o.user_name || '-') + ' (' + escapeHtml(o.no_hp || '-') + ')</span></div>' +
-        '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Alamat &amp; Pengiriman</span><p class="text-xs text-slate-200">' + escapeHtml(o.alamat || '-') + '</p><p class="text-[11px] text-slate-400 mt-0.5">' + escapeHtml(o.opsi_pengiriman || '-') + '</p></div>' +
+        '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Alamat &amp; Pengiriman</span><p class="text-xs text-slate-200">' + escapeHtml(o.alamat || '-') + '</p><p class="text-[11px] text-slate-400 mt-0.5">' + escapeHtml(o.opsi_pengiriman || '-') + (o.no_resi ? ' • <strong class="text-blue-400">' + escapeHtml(o.kurir || 'Kurir') + ' Resi: ' + escapeHtml(o.no_resi) + '</strong>' : '') + '</p></div>' +
         '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Item Pesanan</span>' + itemsHtml + '</div>' +
-        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Metode &amp; Voucher</span><span class="text-xs text-slate-300">' + escapeHtml(o.metode_pembayaran || '-') + (o.kode_voucher ? ' • ' + escapeHtml(o.kode_voucher) : '') + '</span></div>' +
-        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Total Pembayaran</span><span class="text-xs font-bold text-brand-400">' + formatRp(o.total_harga) + '</span></div>' +
-        '<div class="flex justify-between items-center py-2"><span class="text-xs text-slate-500">Status</span>' + orderStatusBadge(o.status_pesanan) + '</div>' +
+        '<div class="py-2 border-b border-[#2a2d3e] space-y-1 text-xs">' +
+            '<div class="flex justify-between"><span class="text-slate-500">Subtotal Barang</span><span class="text-slate-200">' + formatRp(o.subtotal_barang || 0) + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-slate-500">Ongkos Kirim</span><span class="text-slate-200">' + formatRp(o.ongkos_kirim || 0) + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-slate-500">Biaya Layanan Pembeli</span><span class="text-slate-200">' + formatRp(o.biaya_layanan || 0) + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-slate-500">Komisi Penjual (' + Number(o.komisi_persen || 0) + '%)</span><span class="text-slate-200">' + formatRp(o.komisi_platform || 0) + '</span></div>' +
+            '<div class="flex justify-between font-bold"><span class="text-brand-400">Pendapatan Bersih Admin</span><span class="text-brand-400">' + formatRp(adminRev) + '</span></div>' +
+            '<div class="flex justify-between font-bold"><span class="text-amber-400">Hak Pencairan Seller (+Ongkir)</span><span class="text-amber-400">' + formatRp(o.dana_bersih_seller || 0) + '</span></div>' +
+        '</div>' +
+        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Metode Pembayaran</span><span class="text-xs text-slate-300">' + escapeHtml(o.metode_pembayaran || '-') + '</span></div>' +
+        proofBlock +
+        (sellerAccounts.length ? '<div class="py-2 border-b border-[#2a2d3e] space-y-1.5"><span class="text-xs text-slate-500 block">Rekening Pencairan Seller</span>' + sellerAccounts.join('') + '</div>' : '') +
+        '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Total Dibayar Pembeli</span><span class="text-xs font-bold text-white">' + formatRp(o.total_harga) + '</span></div>' +
+        '<div class="flex justify-between items-center py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Status Pencairan</span>' + payoutStatusBadge(o) + '</div>' +
+        irisModalBlock +
+        '<div class="flex justify-between items-center py-2"><span class="text-xs text-slate-500">Status Pesanan</span>' + orderStatusBadge(o.status_pesanan) + '</div>' +
         '<div class="pt-2"><label class="form-label">Ubah Status Pesanan</label>' +
             '<select id="om-status-select" class="form-input">' +
-                ['Pending', 'Menunggu diproses', 'Diproses', 'Dikonfirmasi & Dikemas', 'Dalam Pengiriman', 'Selesai', 'Pesanan Selesai', 'Dibatalkan'].map(function (st) {
+                ['Menunggu Pembayaran', 'Menunggu Validasi Pembayaran', 'Pending', 'Menunggu diproses', 'Diproses', 'Dikonfirmasi & Dikemas', 'Dalam Pengiriman', 'Selesai', 'Pesanan Selesai', 'Dibatalkan'].map(function (st) {
                     return '<option value="' + st + '"' + (o.status_pesanan === st ? ' selected' : '') + '>' + st + '</option>';
                 }).join('') +
             '</select>' +
         '</div>';
 
     document.getElementById('order-modal-actions').innerHTML =
+        (needsVerify
+            ? '<button onclick="approveOrderPayment(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Validasi Transfer</button>' +
+              '<button onclick="rejectOrderPayment(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/30 text-xs font-bold rounded-xl">Tolak Bukti</button>'
+            : '') +
+        (canRetryIris
+            ? '<button onclick="triggerIrisPayout(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">Cairkan via Midtrans Iris</button>'
+            : '') +
+        (needsPayout
+            ? '<button onclick="disburseOrderPayout(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-xl">Cairkan Dana ke Seller</button>'
+            : '') +
         '<button onclick="updateOrderStatusFromModal(' + o.id_pesanan + ')" class="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl">Simpan Status</button>' +
         '<button onclick="deleteOrder(' + o.id_pesanan + ')" class="py-2.5 px-4 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-bold rounded-xl">Hapus</button>' +
         '<button onclick="closeModal(\'order-modal\')" class="py-2.5 px-4 bg-[#2a2d3e] hover:bg-[#333650] text-slate-300 text-xs font-semibold rounded-xl">Tutup</button>';
 
     openModal('order-modal');
+}
+
+async function approveOrderPayment(id, fromModal) {
+    const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
+    if (!o) return;
+    showConfirm('Validasi Pembayaran Rekber?', 'Konfirmasi dana transfer ' + formatRp(o.total_harga) + ' untuk ' + o.kode_pesanan + ' sudah masuk ke rekening Admin Rekber?', 'Ya, Validasi', 'bg-emerald-600 hover:bg-emerald-700', async function () {
+        try {
+            await apiRequest('/orders/' + id + '/payment-validation', { method: 'PATCH', body: { decision: 'approve' } });
+            if (fromModal) closeModal('order-modal');
+            adminToast('Pembayaran Rekber ' + o.kode_pesanan + ' divalidasi! Seller diberitahu untuk mengemas.', 'check-circle');
+            await loadDashboard(false);
+        } catch (err) {
+            adminToast(err.message, 'alert-circle');
+        }
+    });
+}
+
+async function rejectOrderPayment(id, fromModal) {
+    const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
+    if (!o) return;
+    const reason = window.prompt('Tuliskan alasan penolakan bukti transfer untuk ' + o.kode_pesanan + ':', 'Nominal atau gambar bukti transfer belum sesuai / kurang jelas.');
+    if (reason === null) return;
+    try {
+        await apiRequest('/orders/' + id + '/payment-validation', { method: 'PATCH', body: { decision: 'reject', reason: reason.trim() } });
+        if (fromModal) closeModal('order-modal');
+        adminToast('Bukti transfer ' + o.kode_pesanan + ' ditolak.', 'x-circle');
+        await loadDashboard(false);
+    } catch (err) {
+        adminToast(err.message, 'alert-circle');
+    }
+}
+
+async function disburseOrderPayout(id, fromModal) {
+    const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
+    if (!o) return;
+    showConfirm('Cairkan Dana ke Penjual?', 'Tandai dana bersih ' + formatRp(o.dana_bersih_seller || 0) + ' untuk pesanan ' + o.kode_pesanan + ' sudah ditransfer ke rekening pencairan penjual?', 'Ya, Sudah Ditransfer', 'bg-amber-500 hover:bg-amber-600', async function () {
+        try {
+            await apiRequest('/orders/' + id + '/payout', { method: 'PATCH', body: { catatan_pencairan: 'Dicairkan oleh Admin ReUse Market' } });
+            if (fromModal) closeModal('order-modal');
+            adminToast('Pencairan dana ' + o.kode_pesanan + ' berhasil dicatat!', 'check-circle');
+            await loadDashboard(false);
+        } catch (err) {
+            adminToast(err.message, 'alert-circle');
+        }
+    });
+}
+
+async function triggerIrisPayout(id, fromModal) {
+    const o = ordersData.find(function (x) { return Number(x.id_pesanan) === Number(id); });
+    if (!o) return;
+    showConfirm('Kirim Payout via Midtrans Iris?', 'Eksekusi pencairan otomatis ' + formatRp(o.dana_bersih_seller || 0) + ' untuk ' + o.kode_pesanan + ' ke rekening penjual melalui Midtrans Iris API?', 'Ya, Eksekusi Iris', 'bg-indigo-600 hover:bg-indigo-700', async function () {
+        try {
+            const res = await apiRequest('/orders/' + id + '/iris-payout', { method: 'POST', body: {} });
+            if (fromModal) closeModal('order-modal');
+            const irisInfo = res?.iris || {};
+            adminToast(res?.message || ('Midtrans Iris diproses (' + (irisInfo.iris_status || irisInfo.status || 'ok') + ')'), 'send');
+            await loadDashboard(false);
+        } catch (err) {
+            adminToast(err.message, 'alert-circle');
+        }
+    });
 }
 
 async function updateOrderStatusFromModal(id) {
@@ -1511,18 +1693,14 @@ function deleteOrder(id) {
 
 // ====== REPORTS ======
 function renderReports() {
-    const selesai = ordersData.filter(function (o) {
-        return o.status_pesanan === 'Selesai' || o.status_pesanan === 'Pesanan Selesai';
-    });
-    const total = selesai.reduce(function (a, o) { return a + Number(o.total_harga || 0); }, 0);
-    const activeOrders = ordersData.filter(function (o) { return o.status_pesanan !== 'Dibatalkan'; });
-    const avg = activeOrders.length
-        ? Math.round(activeOrders.reduce(function (a, o) { return a + Number(o.total_harga || 0); }, 0) / activeOrders.length)
-        : 0;
+    const k = dashboardKpis || {};
+    const adminNetRev = Number(k.totalRevenue || 0);
+    const readyPayout = Number(k.readyPayoutBalance || 0);
+    const grossGmv = Number(k.grossTransactionVolume || 0);
 
-    document.getElementById('report-total-rev').textContent = formatRp(total);
-    document.getElementById('report-total-trx').textContent = ordersData.length + ' Transaksi';
-    document.getElementById('report-avg').textContent = formatRp(avg);
+    document.getElementById('report-total-rev').textContent = formatRp(adminNetRev);
+    document.getElementById('report-total-trx').textContent = formatRp(readyPayout);
+    document.getElementById('report-avg').textContent = formatRp(grossGmv);
 
     const tbody = document.getElementById('reports-table-body');
     if (!ordersData.length) {
@@ -1532,33 +1710,42 @@ function renderReports() {
 
     tbody.innerHTML = ordersData.map(function (o) {
         const sellerDisplay = (o.seller_names && o.seller_names.length) ? o.seller_names.join(', ') : '-';
+        const adminRev = Number(o.pendapatan_admin !== undefined ? o.pendapatan_admin : (Number(o.komisi_platform || 0) + Number(o.biaya_layanan || 0)));
+        const sellerHak = Number(o.dana_bersih_seller || 0);
         return '<tr>' +
             '<td class="text-xs text-slate-400">' + formatDate(o.tanggal_pesan) + '</td>' +
             '<td class="text-xs font-mono text-brand-400 font-semibold">' + escapeHtml(o.kode_pesanan) + '</td>' +
             '<td class="text-xs text-slate-300 max-w-[180px] truncate">' + escapeHtml(o.product_summary || '-') + '</td>' +
             '<td class="text-xs text-slate-300">' + escapeHtml(sellerDisplay) + '</td>' +
-            '<td class="text-xs text-slate-300">' + escapeHtml(o.nama_penerima || o.user_name || '-') + '</td>' +
-            '<td class="text-xs text-center text-slate-300">' + Number(o.total_qty || 1) + '</td>' +
             '<td class="text-xs font-semibold text-white">' + formatRp(o.total_harga) + '</td>' +
-            '<td>' + orderStatusBadge(o.status_pesanan) + '</td>' +
+            '<td class="text-xs font-semibold text-brand-400">' + formatRp(adminRev) + '</td>' +
+            '<td class="text-xs font-semibold text-amber-400">' + formatRp(sellerHak) + '</td>' +
+            '<td><div class="space-y-1">' + orderStatusBadge(o.status_pesanan) + '<div>' + payoutStatusBadge(o) + '</div></div></td>' +
             '</tr>';
     }).join('');
     lucide.createIcons();
 }
 
 function exportCSV() {
-    const headers = ['Tanggal', 'Kode Pesanan', 'Produk', 'Penjual', 'Pembeli', 'Qty', 'Total', 'Status'];
+    const headers = ['Tanggal', 'Kode Pesanan', 'Produk', 'Penjual', 'Pembeli', 'Subtotal', 'Ongkir', 'Biaya Layanan', 'Komisi Admin', 'Pendapatan Admin', 'Hak Seller', 'Total Dibayar', 'Status Pesanan', 'Status Pencairan'];
     const rows = ordersData.map(function (o) {
         const sellers = (o.seller_names || []).join('; ');
+        const adminRev = Number(o.pendapatan_admin !== undefined ? o.pendapatan_admin : (Number(o.komisi_platform || 0) + Number(o.biaya_layanan || 0)));
         return [
             formatDate(o.tanggal_pesan),
             o.kode_pesanan,
             '"' + String(o.product_summary || '').replace(/"/g, '""') + '"',
             '"' + sellers.replace(/"/g, '""') + '"',
             '"' + String(o.nama_penerima || '').replace(/"/g, '""') + '"',
-            o.total_qty || 1,
+            o.subtotal_barang || 0,
+            o.ongkos_kirim || 0,
+            o.biaya_layanan || 0,
+            o.komisi_platform || 0,
+            adminRev,
+            o.dana_bersih_seller || 0,
             o.total_harga,
-            o.status_pesanan
+            o.status_pesanan,
+            o.status_pencairan || '-'
         ];
     });
     const csv = [headers.join(',')].concat(rows.map(function (r) { return r.join(','); })).join('\n');
@@ -1742,6 +1929,14 @@ function applySettingsToUI(s) {
     if (s.adminEmail !== undefined) document.getElementById('set-admin-email').value = s.adminEmail;
     if (s.ongkirPerKm !== undefined) document.getElementById('set-ongkir').value = s.ongkirPerKm;
     if (s.freeKm !== undefined) document.getElementById('set-free-km').value = s.freeKm;
+    if (s.commissionPercent !== undefined) document.getElementById('set-commission').value = s.commissionPercent;
+    if (s.buyerServiceFee !== undefined) document.getElementById('set-service-fee').value = s.buyerServiceFee;
+    if (s.escrowBankProvider !== undefined) document.getElementById('set-escrow-bank-provider').value = s.escrowBankProvider;
+    if (s.escrowBankNumber !== undefined) document.getElementById('set-escrow-bank-number').value = s.escrowBankNumber;
+    if (s.escrowBankHolder !== undefined) document.getElementById('set-escrow-bank-holder').value = s.escrowBankHolder;
+    if (s.escrowEwalletProvider !== undefined) document.getElementById('set-escrow-ewallet-provider').value = s.escrowEwalletProvider;
+    if (s.escrowEwalletNumber !== undefined) document.getElementById('set-escrow-ewallet-number').value = s.escrowEwalletNumber;
+    if (s.escrowEwalletHolder !== undefined) document.getElementById('set-escrow-ewallet-holder').value = s.escrowEwalletHolder;
     if (s.maintenanceMessage !== undefined) document.getElementById('set-maint-msg').value = s.maintenanceMessage;
     document.getElementById('tog-email').checked = Boolean(s.requireEmailVerification);
     document.getElementById('tog-manual').checked = Boolean(s.manualSellerApproval);
@@ -1768,6 +1963,14 @@ async function saveGeneralSettings() {
     const adminEmail = document.getElementById('set-admin-email').value.trim();
     const ongkirPerKm = parseInt(document.getElementById('set-ongkir').value, 10) || 0;
     const freeKm = parseInt(document.getElementById('set-free-km').value, 10) || 0;
+    const commissionPercent = Math.max(0, Math.min(50, Number(document.getElementById('set-commission').value || 0)));
+    const buyerServiceFee = Math.max(0, parseInt(document.getElementById('set-service-fee').value, 10) || 0);
+    const escrowBankProvider = document.getElementById('set-escrow-bank-provider').value.trim();
+    const escrowBankNumber = document.getElementById('set-escrow-bank-number').value.trim();
+    const escrowBankHolder = document.getElementById('set-escrow-bank-holder').value.trim();
+    const escrowEwalletProvider = document.getElementById('set-escrow-ewallet-provider').value.trim();
+    const escrowEwalletNumber = document.getElementById('set-escrow-ewallet-number').value.trim();
+    const escrowEwalletHolder = document.getElementById('set-escrow-ewallet-holder').value.trim();
     const maintenanceMessage = document.getElementById('set-maint-msg').value.trim();
     if (!appName || !adminEmail) {
         adminToast('Nama dan email wajib diisi!', 'alert-circle');
@@ -1776,7 +1979,21 @@ async function saveGeneralSettings() {
     try {
         const res = await apiRequest('/settings', {
             method: 'PUT',
-            body: { appName, adminEmail, ongkirPerKm, freeKm, maintenanceMessage }
+            body: {
+                appName,
+                adminEmail,
+                ongkirPerKm,
+                freeKm,
+                commissionPercent,
+                buyerServiceFee,
+                escrowBankProvider,
+                escrowBankNumber,
+                escrowBankHolder,
+                escrowEwalletProvider,
+                escrowEwalletNumber,
+                escrowEwalletHolder,
+                maintenanceMessage
+            }
         });
         localStorage.setItem('reuse_admin_settings', JSON.stringify(res.data));
         adminToast('Pengaturan umum berhasil disimpan!', 'check-circle');

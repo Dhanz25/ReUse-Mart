@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout Pesanan — ReUse Market</title>
+
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('reuse_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <script src="assets/vendor/tailwindcss.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] },
+          colors: { brand: { teal: '#009970', emerald: '#10B981', mint: '#6EE7B7', gold: '#FACC15' } }
+        }
+      }
+    };
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="assets/vendor/lucide.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body class="bg-slate-50 dark:bg-[#0B161C] text-slate-800 dark:text-slate-100 antialiased min-h-screen transition-colors duration-300">
+  <!-- TOAST -->
+  <div id="co-toast-container" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- HEADER NAVBAR -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-[#0F1E26]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="index.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition shrink-0">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>Kembali ke Katalog</span>
+        </a>
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">Checkout ReUse Market</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Halaman pembayaran &amp; konfirmasi pesanan aman</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="co-user-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs font-bold text-teal-800 dark:text-teal-200">
+          <i data-lucide="user-check" class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"></i>
+          <span id="co-user-label">Memuat...</span>
+        </div>
+        <button id="btn-co-theme" type="button" aria-label="Ganti Tema" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          <i data-lucide="sun" id="co-theme-sun" class="w-4 h-4 hidden text-amber-400"></i>
+          <i data-lucide="moon" id="co-theme-moon" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <!-- LOADING -->
+    <div id="checkout-loading" class="bg-white dark:bg-[#102029] rounded-2xl p-10 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
+      <i data-lucide="loader-2" class="w-8 h-8 mx-auto text-teal-600 animate-spin"></i>
+      <p class="text-sm font-bold text-slate-600 dark:text-slate-300">Menyiapkan halaman checkout...</p>
+    </div>
+
+    <!-- EMPTY / NO SELECTED ITEMS -->
+    <div id="checkout-empty-view" class="hidden bg-white dark:bg-[#102029] rounded-2xl p-10 border border-slate-200/80 dark:border-slate-800 text-center space-y-4 max-w-xl mx-auto">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+        <i data-lucide="shopping-cart" class="w-8 h-8"></i>
+      </div>
+      <div class="space-y-1">
+        <h2 class="text-lg font-extrabold">Belum Ada Barang Dipilih untuk Checkout</h2>
+        <p id="co-empty-desc" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          Silakan pilih barang di keranjang terlebih dahulu dari halaman utama ReUse Market.
+        </p>
+      </div>
+      <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+        <a href="index.html" class="px-5 py-2.5 rounded-xl bg-brand-gradient text-white text-xs sm:text-sm font-extrabold shadow hover:brightness-110 inline-flex items-center gap-2 transition">
+          <i data-lucide="store" class="w-4 h-4"></i>
+          <span>Jelajahi Katalog ReUse</span>
+        </a>
+        <a href="index.html?orders=1" class="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition">
+          <i data-lucide="receipt" class="w-4 h-4"></i>
+          <span>Riwayat Pesanan</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- CHECKOUT MAIN FORM VIEW -->
+    <form id="checkout-form" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- LEFT COLUMN: ITEMS + SHIPPING + PAYMENT -->
+      <div class="lg:col-span-7 space-y-5">
+        <!-- 1. Daftar Barang -->
+        <section class="bg-white dark:bg-[#102029] rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                <i data-lucide="package" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-extrabold">Barang yang Dibeli</h2>
+                <p id="co-items-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Periksa kembali jumlah dan detail produkmu</p>
+              </div>
+            </div>
+            <a href="index.html" class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline">+ Tambah Barang</a>
+          </div>
+          <div id="co-items-list" class="space-y-3"></div>
+        </section>
+
+        <!-- 2. Penerima & Pengiriman -->
+        <section class="bg-white dark:bg-[#102029] rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+              <i data-lucide="map-pin" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold">Alamat &amp; Opsi Pengiriman</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Pastikan nomor WhatsApp dan alamat lengkap aktif</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="co-name" class="block text-xs font-bold mb-1.5">Nama Penerima *</label>
+              <input id="co-name" type="text" required placeholder="Contoh: Raka Pratama"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="co-phone" class="block text-xs font-bold mb-1.5">No. WhatsApp *</label>
+              <input id="co-phone" type="tel" required placeholder="0812xxxxxxxx"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="co-city" class="block text-xs font-bold">Kota / Kabupaten Pembeli *</label>
+              <span id="co-cod-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <input id="co-city" type="text" required placeholder="Contoh: Purwokerto, Bandung, Jakarta"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <div>
+            <label for="co-address" class="block text-xs font-bold mb-1.5">Alamat Lengkap Pengiriman *</label>
+            <textarea id="co-address" rows="3" required placeholder="Jl. Jenderal Soedirman No. 45, Purwokerto"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+
+          <div>
+            <label for="co-shipping" class="block text-xs font-bold mb-1.5">Opsi Pengiriman</label>
+            <select id="co-shipping"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="0">COD Ketemuan Lokal (Gratis)</option>
+              <option value="12000">Reguler 2-3 Hari (Rp12.000)</option>
+              <option value="20000">Ekspres 1 Hari (Rp20.000)</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- 3. Metode Pembayaran & Tujuan Transfer Penjual -->
+        <section class="bg-white dark:bg-[#102029] rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold">Metode Pembayaran (Full Rekber Admin)</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Dana ditampung aman oleh Admin ReUse Market &amp; baru diteruskan ke penjual setelah barang kamu terima</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <label class="cursor-pointer">
+              <input type="radio" name="co-payment" value="Transfer Bank" checked class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-teal-500 peer-checked:bg-teal-50/70 dark:peer-checked:bg-teal-950/60 transition h-full">
+                <div class="text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="building-2" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
+                  <span>Transfer Bank</span>
+                </div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Rekening Bank Resmi Admin (Rekber)</div>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="co-payment" value="Transfer E-Wallet" class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-teal-500 peer-checked:bg-teal-50/70 dark:peer-checked:bg-teal-950/60 transition h-full">
+                <div class="text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="smartphone" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  <span>Transfer E-Wallet</span>
+                </div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">E-Wallet Resmi Admin (Rekber)</div>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="co-payment" value="Payment Gateway (Midtrans)" class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-teal-500 peer-checked:bg-teal-50/70 dark:peer-checked:bg-teal-950/60 transition h-full">
+                <div class="text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                  <span>Midtrans / QRIS</span>
+                </div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Otomatis (QRIS, VA, E-Wallet, Kartu)</div>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="co-payment" value="Bayar di Tempat (COD)" class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-teal-500 peer-checked:bg-teal-50/70 dark:peer-checked:bg-teal-950/60 transition h-full">
+                <div class="text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="handshake" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+                  <span>COD Lokal</span>
+                </div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Bayar langsung saat ketemuan</div>
+              </div>
+            </label>
+          </div>
+
+          <div id="co-payment-info" class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs text-slate-700 dark:text-slate-200 space-y-2.5"></div>
+
+          <div id="co-proof-upload-box" class="p-4 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-dashed border-teal-300 dark:border-teal-800 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="co-proof-file" class="text-xs font-extrabold text-teal-800 dark:text-teal-300 inline-flex items-center gap-1.5">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+                <span>Upload Bukti Transfer (Opsional saat checkout)</span>
+              </label>
+              <button type="button" id="btn-clear-co-proof" class="hidden text-[11px] font-bold text-rose-500 hover:underline">Hapus</button>
+            </div>
+            <input id="co-proof-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+              class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-teal-600 file:text-white hover:file:bg-teal-700 cursor-pointer" />
+            <div id="co-proof-preview-wrap" class="hidden flex items-center gap-3 pt-1">
+              <img id="co-proof-preview" src="" alt="Preview bukti transfer" class="w-14 h-14 rounded-lg object-cover border border-teal-300 shrink-0" />
+              <div class="text-xs text-emerald-700 dark:text-emerald-300 font-semibold">Bukti transfer siap dikirim bersama pesanan.</div>
+            </div>
+            <input id="co-proof-note" type="text" placeholder="Catatan transfer (cth: Transfer dari BCA a.n. Budi)"
+              class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              Belum transfer sekarang? Tidak apa-apa — buat pesanan dulu lalu kirim bukti pembayarannya setelah checkout atau lewat Riwayat Pesanan.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: VOUCHER & TOTAL SUMMARY -->
+      <aside class="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+        <div class="bg-white dark:bg-[#102029] rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <h2 class="text-sm font-extrabold flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <i data-lucide="receipt-text" class="w-4 h-4 text-teal-600 dark:text-teal-400"></i>
+            <span>Ringkasan Belanja</span>
+          </h2>
+
+          <!-- Totals -->
+          <div class="space-y-2 text-xs sm:text-sm">
+            <div class="flex justify-between">
+              <span id="co-sub-label" class="text-slate-500 dark:text-slate-400">Subtotal Produk</span>
+              <strong id="co-sub-val">Rp0</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500 dark:text-slate-400">Ongkos Kirim</span>
+              <strong id="co-ship-val">GRATIS</strong>
+            </div>
+            <div id="co-fee-row" class="flex justify-between">
+              <span class="text-slate-500 dark:text-slate-400">Biaya Layanan Rekber</span>
+              <strong id="co-fee-val" class="text-emerald-600 dark:text-emerald-400">GRATIS (Promo Awal)</strong>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-600 dark:text-slate-300">Total Pembayaran</span>
+            <span id="co-final-total" class="text-xl font-extrabold text-orange-600 dark:text-amber-400">Rp0</span>
+          </div>
+
+          <button type="submit" id="btn-submit-checkout"
+            class="w-full py-3.5 rounded-xl bg-warm-gradient text-slate-950 font-extrabold text-sm shadow-md hover:brightness-105 inline-flex items-center justify-center gap-2 transition">
+            <i data-lucide="check-circle" class="w-4 h-4"></i>
+            <span>Buat Pesanan Sekarang</span>
+          </button>
+          <p class="text-[11px] text-center text-slate-400">
+            Barang preloved akan segera dipesan setelah kamu klik tombol di atas.
+          </p>
+        </div>
+      </aside>
+    </form>
+
+    <!-- POST-CHECKOUT SUCCESS VIEW -->
+    <section id="checkout-success-view" class="hidden max-w-2xl mx-auto bg-white dark:bg-[#102029] rounded-2xl p-6 sm:p-8 border border-teal-200 dark:border-teal-900 shadow-lg space-y-5"></section>
+  </main>
+
+  <script>
+    const SESSION_KEY = 'reuse_demo_session';
+    const CARTS_KEY = 'reuse_demo_carts';
+    const PROFILES_KEY = 'reuse_demo_profiles';
+    const CUSTOM_PRODUCTS_KEY = 'reuse_demo_custom_products';
+    const NOTIFS_KEY = 'reuse_demo_notifications';
+    const ORDERS_KEY = 'reuse_demo_orders';
+
+    const API_BASE = (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.port === '3000'
+      ? '/api'
+      : 'http://127.0.0.1:3000/api';
+    const ASSET_ORIGIN = (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.port === '3000'
+      ? ''
+      : (window.location.protocol === 'file:' ? '' : 'http://127.0.0.1:3000');
+
+    const CATEGORY_IMAGES = {
+      Furnitur: 'assets/prod_kursi.jpg',
+      Fashion: 'assets/prod_jaket.jpg',
+      Elektronik: 'assets/prod_laptop.jpg',
+      Dekorasi: 'assets/prod_lampu.jpg',
+      Kamera: 'assets/prod_kamera.jpg',
+      Buku: 'assets/prod_buku.jpg',
+      Sepatu: 'assets/prod_sepatu.jpg',
+      Sepeda: 'assets/prod_sepeda.jpg'
+    };
+
+    const formatRp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    const escapeHtml = (str) => String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    function resolveImageUrl(imgPath, fallbackCategory) {
+      const raw = String(imgPath || '').trim() || CATEGORY_IMAGES[fallbackCategory] || 'assets/prod_kursi.jpg';
+      if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+      if (raw.startsWith('/uploads/')) return window.location.protocol === 'file:' ? `public${raw}` : raw;
+      if (raw.startsWith('/public/uploads/')) return window.location.protocol === 'file:' ? raw.slice(1) : raw;
+      if (raw.startsWith('/')) return window.location.protocol === 'file:' ? raw.slice(1) : raw;
+      return ASSET_ORIGIN ? `${ASSET_ORIGIN}/${raw}` : raw;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('co-toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        info: 'bg-sky-600 text-white',
+        warn: 'bg-amber-400 text-slate-950',
+        error: 'bg-rose-600 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-bold animate-pop-in ${styles[type] || styles.success}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function applyTheme(mode) {
+      const isDark = mode === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('co-theme-sun')?.classList.toggle('hidden', !isDark);
+      document.getElementById('co-theme-moon')?.classList.toggle('hidden', isDark);
+      try { localStorage.setItem('reuse_theme', mode); } catch (e) {}
+    }
+
+    let currentUser = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    if (currentUser && !currentUser.id_pengguna && currentUser.id_user) {
+      currentUser.id_pengguna = currentUser.id_user;
+    }
+    if (!currentUser || !currentUser.email) {
+      alert('Silakan login terlebih dahulu sebelum melanjutkan ke checkout.');
+      window.location.href = 'index.html';
+    }
+
+    const buyNowProductId = new URLSearchParams(window.location.search).get('buyNow');
+    const isDirectBuyNow = Boolean(buyNowProductId);
+    let allCart = [];
+    let selectedItems = [];
+    let productsMap = new Map();
+    let platformSettings = {
+      commissionPercent: 5,
+      buyerServiceFee: 0,
+      escrowBankProvider: 'BCA',
+      escrowBankNumber: '8801081234567890',
+      escrowBankHolder: 'ReUse Market Indonesia (Rekber)',
+      escrowEwalletProvider: 'DANA',
+      escrowEwalletNumber: '081234567890',
+      escrowEwalletHolder: 'ReUse Market Indonesia (Rekber)'
+    };
+
+    async function apiRequest(path, options = {}) {
+      const fetchOpts = {
+        method: options.method || 'GET',
+        headers: { ...(options.headers || {}) }
+      };
+      if (currentUser?.token && !fetchOpts.headers.Authorization) {
+        fetchOpts.headers.Authorization = `Bearer ${currentUser.token}`;
+      }
+      if (options.formData) {
+        fetchOpts.body = options.formData;
+      } else if (options.body !== undefined) {
+        fetchOpts.headers['Content-Type'] = 'application/json';
+        fetchOpts.body = JSON.stringify(options.body);
+      }
+      const res = await fetch(API_BASE + path, fetchOpts);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(json.message || `Gagal memanggil API (${res.status})`);
+        err.status = res.status;
+        throw err;
+      }
+      return json;
+    }
+
+    function saveLocalCart() {
+      if (!currentUser?.email) return;
+      try {
+        const carts = JSON.parse(localStorage.getItem(CARTS_KEY) || '{}');
+        carts[currentUser.email] = allCart;
+        localStorage.setItem(CARTS_KEY, JSON.stringify(carts));
+      } catch (e) {}
+    }
+
+    function pushLocalNotification(title, desc, icon = 'shopping-bag') {
+      try {
+        const email = currentUser?.email ? currentUser.email.toLowerCase() : 'guest';
+        const key = `${NOTIFS_KEY}_${email}`;
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.unshift({
+          id: 'notif-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          title,
+          desc,
+          icon,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+          read: false
+        });
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 25)));
+      } catch (e) {}
+      if (currentUser?.id_pengguna) {
+        apiRequest('/notifications', {
+          method: 'POST',
+          body: { id_pengguna: currentUser.id_pengguna, judul: title, pesan: desc, ikon: icon }
+        }).catch(() => {});
+      }
+    }
+
+    function mapDbProduct(p) {
+      const payoutList = Array.isArray(p.seller_payout_accounts) && p.seller_payout_accounts.length
+        ? p.seller_payout_accounts
+        : (p.seller_payout_number ? [{
+            metode_pencairan: p.seller_payout_method || 'Bank',
+            provider_pencairan: p.seller_payout_provider || '',
+            nomor_rekening: p.seller_payout_number || '',
+            atas_nama: p.seller_payout_holder || '',
+            is_utama: 1
+          }] : []);
+      return {
+        id: String(p.id_produk),
+        id_produk: Number(p.id_produk),
+        id_pengguna: Number(p.id_pengguna),
+        title: p.nama_barang,
+        category: p.kategori || 'Lainnya',
+        price: Number(p.harga || 0),
+        condition: Number(p.kondisi_persen || 90),
+        isSoldOut: Boolean(Number(p.terjual)),
+        city: p.kota || 'Purwokerto',
+        seller: p.seller_store_name || p.nama_penjual || p.owner_name || 'Penjual ReUse',
+        image: resolveImageUrl(p.gambar, p.kategori),
+        payoutAccounts: payoutList.map(a => ({
+          nama_toko: p.seller_store_name || p.nama_penjual || p.owner_name || 'Penjual ReUse',
+          metode_pencairan: a.metode_pencairan === 'E-Wallet' ? 'E-Wallet' : 'Bank',
+          provider_pencairan: a.provider_pencairan || '',
+          nomor_rekening: a.nomor_rekening || '',
+          atas_nama: a.atas_nama || p.seller_payout_holder || '',
+          is_utama: Number(a.is_utama) ? 1 : 0
+        }))
+      };
+    }
+
+    function normalizeCityName(city) {
+      return String(city || '')
+        .toLowerCase()
+        .replace(/^(kota|kabupaten|kab\.?)\s+/i, '')
+        .trim();
+    }
+
+    function evaluateCodAvailability() {
+      const cityInput = document.getElementById('co-city');
+      const badge = document.getElementById('co-cod-status-badge');
+      const shippingSelect = document.getElementById('co-shipping');
+      const codOption = shippingSelect ? shippingSelect.querySelector('option[value="0"]') : null;
+      const codRadio = document.querySelector('input[name="co-payment"][value="Bayar di Tempat (COD)"]');
+      const codCard = codRadio ? codRadio.nextElementSibling : null;
+
+      const buyerCityRaw = (cityInput ? cityInput.value : '') || currentUser?.kota || 'Purwokerto';
+      const buyerCity = normalizeCityName(buyerCityRaw);
+
+      const sellerCities = [...new Set(
+        selectedItems
+          .map(item => item.product?.city || 'Purwokerto')
+          .filter(Boolean)
+      )];
+
+      const isSameCity = Boolean(buyerCity) &&
+        sellerCities.length === 1 &&
+        normalizeCityName(sellerCities[0]) === buyerCity;
+
+      if (badge) {
+        if (!buyerCity) {
+          badge.textContent = 'Isi kota untuk cek COD';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+        } else if (isSameCity) {
+          badge.textContent = `✓ COD Aktif (${sellerCities[0]})`;
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
+        } else {
+          const storeLabel = sellerCities.length ? sellerCities.join(', ') : 'Toko';
+          badge.textContent = `✕ COD Nonaktif (Toko: ${storeLabel})`;
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300';
+        }
+      }
+
+      if (codOption) {
+        codOption.disabled = !isSameCity;
+        codOption.textContent = isSameCity
+          ? 'COD Ketemuan Lokal (Gratis)'
+          : `COD Ketemuan Lokal (Hanya untuk kota ${sellerCities.join(', ') || 'toko'})`;
+        if (!isSameCity && shippingSelect.value === '0') {
+          shippingSelect.value = '12000';
+        }
+      }
+
+      if (codRadio) {
+        codRadio.disabled = !isSameCity;
+        if (codCard) {
+          codCard.classList.toggle('opacity-50', !isSameCity);
+          codCard.classList.toggle('cursor-not-allowed', !isSameCity);
+        }
+        if (!isSameCity && codRadio.checked) {
+          const bankRadio = document.querySelector('input[name="co-payment"][value="Transfer Bank"]');
+          if (bankRadio) {
+            bankRadio.checked = true;
+          }
+        }
+      }
+
+      return isSameCity;
+    }
+
+    function renderSeparatedDestinationsHtml(method) {
+      const targetType = method === 'Transfer E-Wallet' ? 'E-Wallet' : 'Bank';
+      const provider = targetType === 'E-Wallet'
+        ? (platformSettings.escrowEwalletProvider || 'DANA')
+        : (platformSettings.escrowBankProvider || 'BCA');
+      const number = targetType === 'E-Wallet'
+        ? (platformSettings.escrowEwalletNumber || '081234567890')
+        : (platformSettings.escrowBankNumber || '8801081234567890');
+      const holder = targetType === 'E-Wallet'
+        ? (platformSettings.escrowEwalletHolder || 'ReUse Market Indonesia (Rekber)')
+        : (platformSettings.escrowBankHolder || 'ReUse Market Indonesia (Rekber)');
+
+      return `
+        <div class="space-y-2">
+          <div class="text-[11px] font-bold text-teal-700 dark:text-teal-300 flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            <span>Rekening Resmi Rekber (Admin ReUse Market)</span>
+          </div>
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${targetType === 'E-Wallet' ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' : 'bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300'}">${escapeHtml(targetType)} • ${escapeHtml(provider)}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">Rekber Aman</span>
+              </div>
+              <div class="text-sm font-mono font-extrabold text-teal-700 dark:text-teal-300 mt-1">${escapeHtml(number)}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">a.n. ${escapeHtml(holder)}</div>
+            </div>
+            <button type="button" data-copy-rek="${escapeHtml(number)}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 dark:bg-slate-800 dark:hover:bg-teal-950 text-[11px] font-bold text-slate-700 dark:text-slate-200 shrink-0 transition">
+              Salin
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400">
+            Admin akan memverifikasi bukti transfermu, lalu meneruskan dana ke penjual setelah barang kamu terima.
+          </p>
+        </div>
+      `;
+    }
+
+    function renderCheckoutUI() {
+      const loadingEl = document.getElementById('checkout-loading');
+      const emptyEl = document.getElementById('checkout-empty-view');
+      const formEl = document.getElementById('checkout-form');
+
+      loadingEl.classList.add('hidden');
+      if (!selectedItems.length) {
+        formEl.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      formEl.classList.remove('hidden');
+
+      const totalQty = selectedItems.reduce((s, it) => s + it.qty, 0);
+      document.getElementById('co-items-subtitle').textContent = isDirectBuyNow
+        ? `Pembelian langsung ${totalQty} barang (Beli Sekarang)`
+        : `${totalQty} barang dari keranjang siap di-checkout`;
+
+      document.getElementById('co-items-list').innerHTML = selectedItems.map(item => {
+        const p = item.product;
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/80 flex items-start gap-3">
+            <img src="${p.image}" alt="${escapeHtml(p.title)}" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-200" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-xs sm:text-sm font-bold line-clamp-2">${escapeHtml(p.title)}</h3>
+                <button type="button" data-co-remove="${p.id}" title="Keluarkan dari checkout" class="p-1 text-slate-400 hover:text-rose-500 shrink-0">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(p.seller)} • ${escapeHtml(p.city)} • Kondisi ${p.condition}%</div>
+              <div class="flex items-center justify-between mt-2.5 gap-2">
+                <span class="text-xs sm:text-sm font-extrabold text-orange-600 dark:text-amber-400">${formatRp(p.price * item.qty)}</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-co-dec="${p.id}" class="w-6 h-6 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100">-</button>
+                  <span class="text-xs font-bold w-6 text-center">${item.qty}</span>
+                  <button type="button" data-co-inc="${p.id}" class="w-6 h-6 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateTotalsAndPaymentUI();
+      lucide.createIcons();
+    }
+
+    function updateTotalsAndPaymentUI() {
+      evaluateCodAvailability();
+      const checked = document.querySelector('input[name="co-payment"]:checked');
+      const method = checked ? checked.value : 'Transfer Bank';
+      const isCod = method === 'Bayar di Tempat (COD)';
+
+      const subtotal = selectedItems.reduce((sum, it) => sum + it.product.price * it.qty, 0);
+      const totalQty = selectedItems.reduce((sum, it) => sum + it.qty, 0);
+      const shippingCost = Number(document.getElementById('co-shipping').value || 0);
+      const serviceFee = isCod ? 0 : Math.max(0, Number(platformSettings.buyerServiceFee || 0));
+      const finalTotal = Math.max(0, subtotal + shippingCost + serviceFee);
+
+      document.getElementById('co-sub-label').textContent = `Subtotal Produk (${totalQty} barang)`;
+      document.getElementById('co-sub-val').textContent = formatRp(subtotal);
+      document.getElementById('co-ship-val').textContent = shippingCost === 0 ? 'GRATIS' : formatRp(shippingCost);
+      const feeEl = document.getElementById('co-fee-val');
+      if (feeEl) {
+        if (isCod) {
+          feeEl.textContent = 'GRATIS (COD)';
+          feeEl.className = 'text-emerald-600 dark:text-emerald-400';
+        } else if (serviceFee === 0) {
+          feeEl.textContent = 'GRATIS (Promo Awal)';
+          feeEl.className = 'text-emerald-600 dark:text-emerald-400';
+        } else {
+          feeEl.textContent = formatRp(serviceFee);
+          feeEl.className = '';
+        }
+      }
+      document.getElementById('co-final-total').textContent = formatRp(finalTotal);
+
+      const infoBox = document.getElementById('co-payment-info');
+      const proofBox = document.getElementById('co-proof-upload-box');
+
+      if (method === 'Bayar di Tempat (COD)') {
+        proofBox.classList.add('hidden');
+        infoBox.innerHTML = '<div class="font-semibold">Siapkan uang pas saat ketemuan dengan penjual di lokasi yang aman dan ramai. Tidak perlu upload bukti transfer.</div>';
+      } else if (method.toLowerCase().includes('midtrans')) {
+        proofBox.classList.add('hidden');
+        infoBox.innerHTML = `
+          <div class="p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-1.5">
+            <div class="font-extrabold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">
+              <i data-lucide="qr-code" class="w-4 h-4"></i>
+              <span>QRIS Otomatis Sesuai Nominal (Midtrans Core API)</span>
+            </div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300">
+              Setelah klik <strong>Buat Pesanan Sekarang</strong>, QR Code QRIS dinamis sesuai nominal belanja akan langsung muncul untuk di-scan atau diunduh (berlaku 15 menit). Jika tidak dibayar hingga waktu habis, pesanan otomatis dibatalkan dan barang tetap tersedia.
+            </p>
+            <p class="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
+              Dana QRIS / Midtrans ditahan aman di saldo Rekber <strong>Midtrans Merchant</strong>, lalu dicairkan otomatis ke rekening penjual via <strong>Midtrans Iris</strong> saat kamu klik <strong>Konfirmasi Pesanan Diterima</strong>.
+            </p>
+          </div>
+        `;
+      } else {
+        proofBox.classList.remove('hidden');
+        infoBox.innerHTML = `
+          <div class="font-bold">Transfer sesuai total pembayaran (${formatRp(finalTotal)}) ke tujuan ${method === 'Transfer E-Wallet' ? 'E-Wallet' : 'Rekening Bank'} berikut:</div>
+          ${renderSeparatedDestinationsHtml(method)}
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function formatCountdown(seconds) {
+      const s = Math.max(0, Math.floor(seconds));
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    let coQrisTimer = null;
+    let coQrisPollTimer = null;
+
+    async function downloadQrisImageFile(orderCode) {
+      const safeName = String(orderCode || 'REUSE').replace(/[^A-Za-z0-9_-]/g, '');
+      const url = `${API_BASE}/payment/midtrans/qris/${encodeURIComponent(orderCode)}/image?download=1&t=${Date.now()}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || `Gagal mengunduh gambar QR (${res.status})`);
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `QRIS-${safeName}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    }
+
+    function showCheckoutSuccess(orderResult) {
+      document.getElementById('checkout-form').classList.add('hidden');
+      const successEl = document.getElementById('checkout-success-view');
+      successEl.classList.remove('hidden');
+
+      if (coQrisTimer) {
+        clearInterval(coQrisTimer);
+        coQrisTimer = null;
+      }
+      if (coQrisPollTimer) {
+        clearInterval(coQrisPollTimer);
+        coQrisPollTimer = null;
+      }
+
+      const {
+        idPesanan,
+        orderCode,
+        finalTotal,
+        payment,
+        proofUploaded,
+        isCod,
+        isMidtrans,
+        midtransError,
+        midtransPaid,
+        midtransExpired,
+        approvalCode,
+        sellerStoreName,
+        qrisExpiresAt,
+        customerName,
+        customerPhone
+      } = orderResult;
+
+      if (isMidtrans) {
+        const storeUpper = (sellerStoreName || 'REUSE MART').toUpperCase();
+        const totalDuration = 15 * 60;
+        const expiresAt = qrisExpiresAt ? new Date(qrisExpiresAt).getTime() : (Date.now() + totalDuration * 1000);
+        orderResult.qrisExpiresAt = expiresAt;
+        const qrImgUrl = `${API_BASE}/payment/midtrans/qris/${encodeURIComponent(orderCode)}/image?t=${Date.now()}`;
+
+        successEl.innerHTML = `
+          <div class="rounded-2xl border border-teal-200 dark:border-teal-800 overflow-hidden bg-white dark:bg-[#0f1f28] shadow-xl max-w-md mx-auto">
+            <!-- Header -->
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between border-b border-slate-700">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-teal-500/20 border border-teal-400/40 flex items-center justify-center">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-teal-300"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold tracking-wide uppercase">${escapeHtml(storeUpper)} • QRIS</div>
+                  <div class="text-[10px] text-slate-400 font-mono">MIDTRANS CORE API • DINAMIS</div>
+                </div>
+              </div>
+              <a href="index.html?orders=1" class="text-[11px] font-bold text-slate-300 hover:text-white transition">Tutup</a>
+            </div>
+
+            <!-- Body -->
+            <div class="p-5 space-y-4">
+              <div class="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div class="flex items-center gap-2">
+                  <span id="co-qris-status-dot" class="w-2.5 h-2.5 rounded-full ${midtransPaid ? 'bg-emerald-500' : (midtransExpired ? 'bg-rose-500' : 'bg-amber-500 animate-pulse')}"></span>
+                  <span id="co-qris-status-text" class="text-xs font-extrabold ${midtransPaid ? 'text-emerald-600 dark:text-emerald-400' : (midtransExpired ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400')}">${midtransPaid ? 'LUNAS • TERVERIFIKASI' : (midtransExpired ? 'WAKTU HABIS • DIBATALKAN' : 'MENUNGGU PEMBAYARAN')}</span>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400">Batas Waktu</div>
+                  <div id="co-qris-countdown" class="text-sm font-black font-mono text-rose-600 dark:text-rose-400">${midtransPaid || midtransExpired ? '00:00' : '15:00'}</div>
+                </div>
+              </div>
+
+              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="co-qris-progress-bar" class="h-full ${midtransExpired ? 'bg-rose-500' : 'bg-teal-500'} transition-all duration-1000" style="width: ${midtransExpired ? '0%' : '100%'}"></div>
+              </div>
+
+              <div class="text-center space-y-0.5">
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Kode Pesanan: <strong class="font-mono text-slate-800 dark:text-slate-200">${escapeHtml(orderCode)}</strong></div>
+                <div class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">${formatRp(finalTotal)}</div>
+                <div class="text-[10px] font-semibold text-teal-600 dark:text-teal-400">Nominal otomatis terpasang di dalam QRIS</div>
+              </div>
+
+              <div class="mx-auto w-60 h-60 p-3 bg-white rounded-2xl border-2 border-slate-200 shadow-inner flex items-center justify-center relative overflow-hidden">
+                <div id="co-qris-loading" class="${midtransPaid || midtransExpired ? 'hidden' : ''} text-center space-y-1.5 text-slate-400">
+                  <i data-lucide="loader-2" class="w-7 h-7 animate-spin mx-auto text-teal-600"></i>
+                  <div class="text-[11px] font-semibold">Memuat QR Code...</div>
+                </div>
+                <img id="co-qris-img" src="${midtransExpired ? '' : escapeHtml(qrImgUrl)}" alt="QRIS ${escapeHtml(orderCode)}"
+                  class="${midtransExpired ? 'hidden' : 'hidden'} w-full h-full object-contain"
+                  style="image-rendering: crisp-edges;" />
+                <div id="co-qris-error-box" class="hidden text-center p-2 space-y-2">
+                  <p class="text-[11px] text-rose-600 font-semibold">QR gagal dimuat.</p>
+                  <button id="btn-co-retry-qr" type="button" class="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-[11px] font-bold">Muat Ulang QR</button>
+                </div>
+                <div id="co-qris-paid-overlay" class="${midtransPaid ? '' : 'hidden'} absolute inset-0 bg-emerald-500/95 rounded-2xl flex flex-col items-center justify-center text-white p-3 text-center">
+                  <i data-lucide="check-circle-2" class="w-12 h-12 mb-1.5"></i>
+                  <div class="text-sm font-black">PEMBAYARAN BERHASIL</div>
+                  <div id="co-qris-approval-code" class="text-[11px] font-mono mt-1 bg-black/20 px-2 py-0.5 rounded">APPROVAL: ${escapeHtml(approvalCode || '-')}</div>
+                </div>
+                <div id="co-qris-expired-overlay" class="${midtransExpired ? '' : 'hidden'} absolute inset-0 bg-rose-600/95 rounded-2xl flex flex-col items-center justify-center text-white p-4 text-center">
+                  <i data-lucide="clock-alert" class="w-11 h-11 mb-1.5"></i>
+                  <div class="text-sm font-black">WAKTU HABIS</div>
+                  <p class="text-[11px] mt-1 leading-snug text-rose-100">Pesanan otomatis dibatalkan karena belum dibayar. Barang kembali tersedia di katalog.</p>
+                </div>
+              </div>
+
+              <p class="text-[11px] text-center text-slate-500 dark:text-slate-400 leading-relaxed">
+                Scan QRIS di atas senilai <strong>${formatRp(finalTotal)}</strong> atau unduh gambar QR untuk dibayar sebelum batas waktu habis.
+              </p>
+
+              ${!midtransPaid && !midtransExpired ? `
+                ${midtransError ? `<p class="text-[11px] text-center text-amber-600 dark:text-amber-400 font-semibold">${escapeHtml(midtransError)}</p>` : ''}
+                <div class="space-y-2 pt-1">
+                  <button id="btn-co-download-qr" type="button"
+                    class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-2">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Download QR (PNG)</span>
+                  </button>
+                  <button id="btn-check-midtrans-status" type="button"
+                    class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition flex items-center justify-center gap-2">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>Cek Status Pembayaran</span>
+                  </button>
+                </div>
+              ` : ''}
+
+              <div class="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <a href="index.html?orders=1" class="flex-1 py-2.5 rounded-xl bg-brand-gradient text-white text-center text-xs font-extrabold shadow hover:brightness-110 transition">
+                  Lihat Riwayat Pesanan
+                </a>
+                <a href="index.html" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-center text-xs font-bold transition">
+                  Kembali Belanja
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const qrImgEl = document.getElementById('co-qris-img');
+        const qrLoadingEl = document.getElementById('co-qris-loading');
+        const qrErrEl = document.getElementById('co-qris-error-box');
+        if (qrImgEl && !midtransExpired) {
+          qrImgEl.onload = () => {
+            qrLoadingEl?.classList.add('hidden');
+            qrErrEl?.classList.add('hidden');
+            qrImgEl.classList.remove('hidden');
+          };
+          qrImgEl.onerror = () => {
+            qrLoadingEl?.classList.add('hidden');
+            qrImgEl.classList.add('hidden');
+            qrErrEl?.classList.remove('hidden');
+          };
+        }
+
+        document.getElementById('btn-co-retry-qr')?.addEventListener('click', () => {
+          if (!qrImgEl) return;
+          qrErrEl?.classList.add('hidden');
+          qrLoadingEl?.classList.remove('hidden');
+          qrImgEl.src = `${API_BASE}/payment/midtrans/qris/${encodeURIComponent(orderCode)}/image?t=${Date.now()}`;
+        });
+
+        document.getElementById('btn-co-download-qr')?.addEventListener('click', async () => {
+          const dlBtn = document.getElementById('btn-co-download-qr');
+          const orig = dlBtn.innerHTML;
+          dlBtn.disabled = true;
+          dlBtn.textContent = 'Mengunduh QR...';
+          try {
+            await downloadQrisImageFile(orderCode);
+            showToast(`QRIS ${orderCode}.png berhasil diunduh!`);
+          } catch (err) {
+            showToast(err.message, 'error');
+          } finally {
+            dlBtn.disabled = false;
+            dlBtn.innerHTML = orig;
+            lucide.createIcons();
+          }
+        });
+
+        const checkAndSyncMidtransStatus = async (silent = false) => {
+          try {
+            const stRes = await apiRequest(`/payment/midtrans/status/${encodeURIComponent(orderCode)}`);
+            const tx = String(stRes.transaction_status || '').toLowerCase();
+            if (tx === 'settlement' || tx === 'capture') {
+              const appr = stRes.order?.approval_code || `MIDTRANS-${tx.toUpperCase()}`;
+              pushLocalNotification('Pembayaran QRIS Berhasil', `Pesanan ${orderCode} sudah lunas dan diproses.`, 'check-circle');
+              showToast('Pembayaran QRIS berhasil dikonfirmasi!');
+              showCheckoutSuccess({ ...orderResult, midtransPaid: true, approvalCode: appr });
+              return true;
+            }
+            if (['expire', 'cancel', 'deny'].includes(tx)) {
+              await apiRequest(`/orders/${encodeURIComponent(orderCode)}/expire`, { method: 'POST', body: {} }).catch(() => {});
+              showCheckoutSuccess({ ...orderResult, midtransExpired: true });
+              return true;
+            }
+            if (!silent) {
+              showToast('Pembayaran belum masuk (status: pending). Silakan scan atau download QRIS di atas.', 'info');
+            }
+          } catch (err) {
+            if (!silent) {
+              showToast('Status belum terbaca: ' + err.message, 'warn');
+            }
+          }
+          return false;
+        };
+
+        document.getElementById('btn-check-midtrans-status')?.addEventListener('click', async () => {
+          const chkBtn = document.getElementById('btn-check-midtrans-status');
+          const orig = chkBtn.innerHTML;
+          chkBtn.disabled = true;
+          chkBtn.textContent = 'Mengecek...';
+          const stopped = await checkAndSyncMidtransStatus(false);
+          if (!stopped && chkBtn) {
+            chkBtn.disabled = false;
+            chkBtn.innerHTML = orig;
+            lucide.createIcons();
+          }
+        });
+
+        if (!midtransPaid && !midtransExpired) {
+          const countdownEl = document.getElementById('co-qris-countdown');
+          const progressEl = document.getElementById('co-qris-progress-bar');
+
+          const handleExpiredTimeout = async () => {
+            if (coQrisTimer) { clearInterval(coQrisTimer); coQrisTimer = null; }
+            if (coQrisPollTimer) { clearInterval(coQrisPollTimer); coQrisPollTimer = null; }
+            await apiRequest(`/orders/${encodeURIComponent(orderCode)}/expire`, { method: 'POST', body: {} }).catch(() => {});
+            pushLocalNotification('Pesanan Otomatis Dibatalkan', `Waktu pembayaran QRIS untuk ${orderCode} habis. Barang kembali tersedia.`, 'clock');
+            showToast(`Waktu habis! Pesanan ${orderCode} otomatis dibatalkan & barang tersedia kembali.`, 'warn');
+            showCheckoutSuccess({ ...orderResult, midtransExpired: true });
+          };
+
+          const tick = () => {
+            const rem = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+            if (countdownEl) countdownEl.textContent = formatCountdown(rem);
+            if (progressEl) progressEl.style.width = `${Math.max(0, (rem / totalDuration) * 100)}%`;
+            if (rem <= 0) {
+              handleExpiredTimeout();
+            }
+          };
+          tick();
+          coQrisTimer = setInterval(tick, 1000);
+          coQrisPollTimer = setInterval(() => {
+            checkAndSyncMidtransStatus(true);
+          }, 4000);
+        }
+
+        lucide.createIcons();
+        return;
+      }
+
+      const statusBadge = isCod
+        ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">Pesanan COD Diproses</span>'
+        : (proofUploaded
+            ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Bukti Terkirim • Menunggu Verifikasi Admin Rekber</span>'
+            : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">Menunggu Bukti Transfer ke Rekber Admin</span>');
+
+      successEl.innerHTML = `
+        <div class="text-center space-y-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+          </div>
+          <h2 class="text-xl font-extrabold">Pesanan Berhasil Dibuat!</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Kode Pesanan: <strong class="font-mono text-slate-800 dark:text-white">${escapeHtml(orderCode)}</strong></p>
+          <div>${statusBadge}</div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2 text-xs sm:text-sm">
+          <div class="flex justify-between"><span class="text-slate-500">Metode Pembayaran</span><strong>${escapeHtml(payment)}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Total Pembayaran</span><strong class="text-orange-600 dark:text-amber-400 text-base">${formatRp(finalTotal)}</strong></div>
+        </div>
+
+        ${!isCod && !proofUploaded && idPesanan ? `
+          <form id="post-co-proof-form" class="p-4 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-3">
+            <div class="text-xs font-extrabold text-teal-800 dark:text-teal-200">Kirim Bukti Transfer Sekarang</div>
+            <div class="space-y-2">${renderSeparatedDestinationsHtml(payment)}</div>
+            <input id="post-co-proof-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required
+              class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-teal-600 file:text-white cursor-pointer" />
+            <input id="post-co-proof-note" type="text" placeholder="Catatan transfer (opsional)"
+              class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+            <button type="submit" id="btn-post-co-proof" class="w-full py-2.5 rounded-xl bg-brand-gradient text-white text-xs font-extrabold shadow hover:brightness-110 transition">
+              Kirim Bukti Pembayaran Sekarang
+            </button>
+          </form>
+        ` : ''}
+
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <a href="index.html?orders=1" class="flex-1 py-3 rounded-xl bg-brand-gradient text-white text-center text-xs sm:text-sm font-extrabold shadow hover:brightness-110 transition">
+            Lihat Riwayat Pesanan
+          </a>
+          <a href="index.html" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-center text-xs sm:text-sm font-bold transition">
+            Kembali Belanja
+          </a>
+        </div>
+      `;
+
+      document.getElementById('post-co-proof-form')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const file = document.getElementById('post-co-proof-file')?.files?.[0];
+        if (!file) {
+          showToast('Pilih file foto bukti transfer dulu.', 'warn');
+          return;
+        }
+        const btn = document.getElementById('btn-post-co-proof');
+        btn.disabled = true;
+        btn.textContent = 'Mengunggah bukti...';
+        try {
+          const fd = new FormData();
+          fd.append('proof', file);
+          const note = document.getElementById('post-co-proof-note')?.value?.trim();
+          if (note) fd.append('catatan_pembayaran', note);
+          await apiRequest(`/orders/${idPesanan}/payment-proof`, { method: 'POST', formData: fd });
+          pushLocalNotification('Bukti Pembayaran Terkirim', `Bukti untuk pesanan ${orderCode} menunggu verifikasi Admin Rekber.`, 'receipt');
+          showToast('Bukti pembayaran berhasil dikirim untuk diverifikasi Admin Rekber!');
+          showCheckoutSuccess({ idPesanan, orderCode, finalTotal, payment, proofUploaded: true, isCod: false });
+        } catch (err) {
+          showToast('Gagal mengunggah bukti: ' + err.message, 'error');
+          btn.disabled = false;
+          btn.textContent = 'Kirim Bukti Pembayaran Sekarang';
+        }
+      });
+
+      lucide.createIcons();
+    }
+
+    async function initCheckoutPage() {
+      document.getElementById('co-user-label').textContent = currentUser.nama || currentUser.name || currentUser.email;
+
+      try {
+        const carts = JSON.parse(localStorage.getItem(CARTS_KEY) || '{}');
+        allCart = Array.isArray(carts[currentUser.email]) ? carts[currentUser.email] : [];
+      } catch (e) {
+        allCart = [];
+      }
+
+      try {
+        const [prodRes, dbCartRes, settingsRes] = await Promise.all([
+          apiRequest('/products'),
+          currentUser.id_pengguna ? apiRequest(`/cart?id_pengguna=${currentUser.id_pengguna}`).catch(() => null) : null,
+          apiRequest('/settings').catch(() => null)
+        ]);
+
+        if (settingsRes?.data) {
+          platformSettings = { ...platformSettings, ...settingsRes.data };
+        }
+
+        const dbProducts = (prodRes.data || []).map(mapDbProduct);
+        dbProducts.forEach(p => productsMap.set(p.id, p));
+
+        try {
+          const custom = JSON.parse(localStorage.getItem(CUSTOM_PRODUCTS_KEY) || '[]');
+          custom.forEach(cp => {
+            if (!productsMap.has(String(cp.id))) {
+              productsMap.set(String(cp.id), {
+                ...cp,
+                id: String(cp.id),
+                image: resolveImageUrl(cp.image, cp.category),
+                payoutAccounts: cp.sellerPayoutAccounts || (cp.sellerPayout ? [cp.sellerPayout] : [])
+              });
+            }
+          });
+        } catch (e) {}
+
+        if (!allCart.length && dbCartRes?.data?.length) {
+          allCart = dbCartRes.data.map(row => ({
+            productId: String(row.id_produk),
+            qty: Number(row.jumlah || 1),
+            selected: true
+          }));
+          saveLocalCart();
+        }
+      } catch (err) {
+        showToast('Gagal memuat produk terbaru dari server.', 'warn');
+      }
+
+      let removedSold = false;
+      allCart = allCart.filter(entry => {
+        const p = productsMap.get(String(entry.productId));
+        if (!p || p.isSoldOut) {
+          if (entry.selected) removedSold = true;
+          return false;
+        }
+        return true;
+      });
+      if (removedSold) {
+        saveLocalCart();
+        showToast('Sebagian barang yang sudah SOLD otomatis dikeluarkan dari keranjang.', 'warn');
+      }
+
+      if (isDirectBuyNow) {
+        const directProd = productsMap.get(String(buyNowProductId));
+        if (!directProd || directProd.isSoldOut) {
+          selectedItems = [];
+          const emptyDescEl = document.getElementById('co-empty-desc');
+          if (emptyDescEl) {
+            emptyDescEl.textContent = 'Maaf, barang untuk Beli Sekarang tidak ditemukan atau sudah terjual.';
+          }
+        } else {
+          selectedItems = [{
+            productId: directProd.id,
+            qty: 1,
+            selected: true,
+            product: directProd
+          }];
+        }
+      } else {
+        selectedItems = allCart
+          .filter(i => i.selected)
+          .map(i => ({ ...i, product: productsMap.get(String(i.productId)) }))
+          .filter(i => Boolean(i.product));
+      }
+
+      // Pre-fill profile inputs
+      let savedProfile = {};
+      try { savedProfile = (JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}'))[currentUser.email] || {}; } catch (e) {}
+      document.getElementById('co-name').value = currentUser.nama || savedProfile.name || currentUser.name || '';
+      document.getElementById('co-phone').value = currentUser.no_hp || savedProfile.phone || '';
+      document.getElementById('co-city').value = currentUser.kota || savedProfile.city || 'Purwokerto';
+      document.getElementById('co-address').value = currentUser.alamat || savedProfile.address || '';
+
+      renderCheckoutUI();
+    }
+
+    // Event bindings
+    document.getElementById('btn-co-theme').addEventListener('click', () => {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    });
+
+    document.getElementById('co-items-list').addEventListener('click', (e) => {
+      const decBtn = e.target.closest('[data-co-dec]');
+      const incBtn = e.target.closest('[data-co-inc]');
+      const remBtn = e.target.closest('[data-co-remove]');
+
+      if (decBtn || incBtn || remBtn) {
+        const targetId = (decBtn || incBtn || remBtn).dataset[decBtn ? 'coDec' : (incBtn ? 'coInc' : 'coRemove')];
+        if (isDirectBuyNow) {
+          const sIdx = selectedItems.findIndex(i => String(i.productId) === String(targetId));
+          if (sIdx === -1) return;
+          if (decBtn) selectedItems[sIdx].qty = Math.max(1, Number(selectedItems[sIdx].qty || 1) - 1);
+          else if (incBtn) selectedItems[sIdx].qty = Number(selectedItems[sIdx].qty || 1) + 1;
+          else if (remBtn) selectedItems.splice(sIdx, 1);
+          renderCheckoutUI();
+          return;
+        }
+        const idx = allCart.findIndex(i => String(i.productId) === String(targetId));
+        if (idx === -1) return;
+
+        if (decBtn) {
+          allCart[idx].qty = Math.max(1, Number(allCart[idx].qty || 1) - 1);
+        } else if (incBtn) {
+          allCart[idx].qty = Number(allCart[idx].qty || 1) + 1;
+        } else if (remBtn) {
+          allCart[idx].selected = false;
+        }
+
+        saveLocalCart();
+        selectedItems = allCart
+          .filter(i => i.selected)
+          .map(i => ({ ...i, product: productsMap.get(String(i.productId)) }))
+          .filter(i => Boolean(i.product));
+        renderCheckoutUI();
+      }
+    });
+
+    document.getElementById('co-payment-info').addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('[data-copy-rek]');
+      if (!copyBtn) return;
+      const val = copyBtn.dataset.copyRek;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(() => showToast(`Nomor ${val} berhasil disalin!`));
+      } else {
+        showToast(`Nomor tujuan: ${val}`, 'info');
+      }
+    });
+
+    document.getElementById('co-city').addEventListener('input', updateTotalsAndPaymentUI);
+    document.getElementById('co-shipping').addEventListener('change', updateTotalsAndPaymentUI);
+    document.querySelectorAll('input[name="co-payment"]').forEach(r => {
+      r.addEventListener('change', updateTotalsAndPaymentUI);
+    });
+
+    const coProofInput = document.getElementById('co-proof-file');
+    const coProofWrap = document.getElementById('co-proof-preview-wrap');
+    const coProofPreview = document.getElementById('co-proof-preview');
+    const coClearBtn = document.getElementById('btn-clear-co-proof');
+    coProofInput.addEventListener('change', () => {
+      const file = coProofInput.files?.[0];
+      if (!file) {
+        coProofWrap.classList.add('hidden');
+        coClearBtn.classList.add('hidden');
+        return;
+      }
+      if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+        showToast('Bukti transfer harus berupa gambar maksimal 5 MB.', 'warn');
+        coProofInput.value = '';
+        return;
+      }
+      coProofPreview.src = URL.createObjectURL(file);
+      coProofWrap.classList.remove('hidden');
+      coClearBtn.classList.remove('hidden');
+    });
+    coClearBtn.addEventListener('click', () => {
+      coProofInput.value = '';
+      coProofWrap.classList.add('hidden');
+      coClearBtn.classList.add('hidden');
+    });
+
+    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedItems.length) {
+        showToast('Tidak ada barang yang dipilih.', 'warn');
+        return;
+      }
+      const name = document.getElementById('co-name').value.trim();
+      const phone = document.getElementById('co-phone').value.trim();
+      const buyerCity = document.getElementById('co-city').value.trim();
+      const address = document.getElementById('co-address').value.trim();
+      const isCodValid = evaluateCodAvailability();
+      const shippingSelect = document.getElementById('co-shipping');
+      const shipping = Number(shippingSelect.value || 0);
+      const shippingLabel = shippingSelect.options[shippingSelect.selectedIndex].text;
+      const payment = document.querySelector('input[name="co-payment"]:checked')?.value || 'Transfer Bank';
+      const isCod = payment === 'Bayar di Tempat (COD)';
+      const isMidtrans = payment.toLowerCase().includes('midtrans');
+      if (!isCodValid && (isCod || shipping === 0)) {
+        showToast('COD Lokal hanya tersedia bila kota pembeli sama dengan seluruh kota penjual.', 'warn');
+        updateTotalsAndPaymentUI();
+        return;
+      }
+      const proofFile = coProofInput.files?.[0] || null;
+      const proofNote = document.getElementById('co-proof-note').value.trim();
+
+      const subtotal = selectedItems.reduce((s, it) => s + it.product.price * it.qty, 0);
+      const primaryProd = selectedItems[0]?.product;
+      const sellerStoreName = primaryProd?.seller || 'REUSE MART';
+      const primaryAcc = primaryProd?.payoutAccounts?.[0];
+      const sellerAccountNo = primaryAcc?.nomor_rekening || '7397658605';
+      const serviceFee = isCod ? 0 : Math.max(0, Number(platformSettings.buyerServiceFee || 0));
+      const finalTotal = Math.max(0, subtotal + shipping + serviceFee);
+
+      const submitBtn = document.getElementById('btn-submit-checkout');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Memproses Pesanan...</span>';
+      lucide.createIcons();
+
+      try {
+        const dbItems = selectedItems.filter(it => Number.isInteger(it.product.id_produk) && it.product.id_produk > 0);
+        let orderCode = 'RU-' + Math.floor(100000 + Math.random() * 900000);
+        let idPesanan = null;
+        let proofUploaded = false;
+        let midtransUrl = '';
+        let midtransError = '';
+        let qrisExpiresAt = null;
+
+        if (currentUser.id_pengguna && dbItems.length === selectedItems.length) {
+          const res = await apiRequest('/orders', {
+            method: 'POST',
+            body: {
+              id_pengguna: currentUser.id_pengguna,
+              nama_penerima: name,
+              no_hp: phone,
+              kota_pembeli: buyerCity,
+              alamat: address,
+              opsi_pengiriman: shippingLabel,
+              metode_pembayaran: payment,
+              kode_voucher: '',
+              ongkos_kirim: shipping,
+              biaya_layanan: serviceFee,
+              total_harga: finalTotal,
+              items: dbItems.map(it => ({ id_produk: it.product.id_produk, jumlah: it.qty }))
+            }
+          });
+          if (res.kode_pesanan) orderCode = res.kode_pesanan;
+          idPesanan = res.id_pesanan || res.data?.id_pesanan || null;
+          qrisExpiresAt = res.data?.qris_expires_at || qrisExpiresAt;
+          const serverFinalTotal = res.data?.total_harga ? Number(res.data.total_harga) : finalTotal;
+
+          if (isMidtrans) {
+            try {
+              const qrRes = await apiRequest('/payment/midtrans/qris', {
+                method: 'POST',
+                body: {
+                  order_id: orderCode,
+                  gross_amount: serverFinalTotal,
+                  customer_name: name || currentUser.nama || 'Pembeli ReUse',
+                  customer_email: currentUser.email,
+                  customer_phone: phone || ''
+                }
+              });
+              qrisExpiresAt = qrRes.qris_expires_at || qrisExpiresAt;
+            } catch (mtErr) {
+              midtransError = mtErr.message || 'Gagal generate QRIS Midtrans.';
+            }
+          } else if (!isCod && proofFile && idPesanan) {
+            const fd = new FormData();
+            fd.append('proof', proofFile);
+            if (proofNote) fd.append('catatan_pembayaran', proofNote);
+            await apiRequest(`/orders/${idPesanan}/payment-proof`, { method: 'POST', formData: fd });
+            proofUploaded = true;
+          }
+
+          // Bersihkan item yang di-checkout dari keranjang DB
+          for (const it of dbItems) {
+            apiRequest(`/cart/${currentUser.id_pengguna}/${it.product.id_produk}`, { method: 'DELETE' }).catch(() => {});
+          }
+        } else {
+          // Local fallback
+          const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+          orders.unshift({
+            code: orderCode,
+            email: currentUser.email,
+            customer: name,
+            phone,
+            address,
+            shippingLabel,
+            payment,
+            voucherCode: '',
+            discount: 0,
+            items: selectedItems.map(it => ({ productId: it.product.id, title: it.product.title, price: it.product.price, qty: it.qty })),
+            total: finalTotal,
+            status: 'Menunggu diproses',
+            date: new Date().toLocaleString('id-ID'),
+            reviewed: false
+          });
+          localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+        }
+
+        // Bersihkan item yang sudah di-checkout dari keranjang lokal
+        if (isDirectBuyNow) {
+          const directIds = new Set(selectedItems.map(it => String(it.productId)));
+          allCart = allCart.filter(i => !directIds.has(String(i.productId)));
+        } else {
+          allCart = allCart.filter(i => !i.selected);
+        }
+        saveLocalCart();
+
+        // Simpan alamat pengiriman ke profil lokal
+        try {
+          const profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}');
+          profiles[currentUser.email] = { ...(profiles[currentUser.email] || {}), name, phone, city: buyerCity, address };
+          localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+        } catch (err) {}
+
+        pushLocalNotification(
+          proofUploaded ? 'Pesanan & Bukti Terkirim' : 'Pesanan Berhasil Dibuat',
+          `Pesanan ${orderCode} (${formatRp(finalTotal)}) telah tercatat.`,
+          isCod ? 'shopping-bag' : 'receipt'
+        );
+
+        showCheckoutSuccess({
+          idPesanan,
+          orderCode,
+          finalTotal,
+          payment,
+          proofUploaded,
+          isCod,
+          isMidtrans,
+          midtransUrl,
+          midtransError,
+          qrisExpiresAt,
+          sellerStoreName,
+          sellerAccountNo,
+          customerName: name,
+          customerPhone: phone
+        });
+      } catch (err) {
+        showToast('Gagal membuat pesanan: ' + err.message, 'error');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>Buat Pesanan Sekarang</span>';
+        lucide.createIcons();
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(localStorage.getItem('reuse_theme') === 'dark' ? 'dark' : 'light');
+      initCheckoutPage();
+      lucide.createIcons();
+    });
+  </script>
+  <script src="assets/maintenance.js"></script>
+</body>
+
+</html>

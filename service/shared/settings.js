@@ -8,6 +8,14 @@ const DEFAULT_SETTINGS = {
   adminEmail: 'admin@reusemarket.id',
   ongkirPerKm: 3000,
   freeKm: 3,
+  commissionPercent: 5,
+  buyerServiceFee: 0,
+  escrowBankProvider: 'BCA',
+  escrowBankNumber: '8801081234567890',
+  escrowBankHolder: 'ReUse Market Indonesia (Rekber)',
+  escrowEwalletProvider: 'DANA',
+  escrowEwalletNumber: '081234567890',
+  escrowEwalletHolder: 'ReUse Market Indonesia (Rekber)',
   requireEmailVerification: true,
   manualSellerApproval: true,
   maintenanceMode: false,
@@ -43,6 +51,30 @@ function updateSettings(patch) {
   }
   if (patch.freeKm !== undefined && !Number.isNaN(Number(patch.freeKm))) {
     next.freeKm = Math.max(0, parseInt(patch.freeKm, 10));
+  }
+  if (patch.commissionPercent !== undefined && !Number.isNaN(Number(patch.commissionPercent))) {
+    next.commissionPercent = Math.max(0, Math.min(50, Number(patch.commissionPercent)));
+  }
+  if (patch.buyerServiceFee !== undefined && !Number.isNaN(Number(patch.buyerServiceFee))) {
+    next.buyerServiceFee = Math.max(0, parseInt(patch.buyerServiceFee, 10));
+  }
+  if (patch.escrowBankProvider !== undefined && String(patch.escrowBankProvider).trim()) {
+    next.escrowBankProvider = String(patch.escrowBankProvider).trim();
+  }
+  if (patch.escrowBankNumber !== undefined && String(patch.escrowBankNumber).trim()) {
+    next.escrowBankNumber = String(patch.escrowBankNumber).trim();
+  }
+  if (patch.escrowBankHolder !== undefined && String(patch.escrowBankHolder).trim()) {
+    next.escrowBankHolder = String(patch.escrowBankHolder).trim();
+  }
+  if (patch.escrowEwalletProvider !== undefined && String(patch.escrowEwalletProvider).trim()) {
+    next.escrowEwalletProvider = String(patch.escrowEwalletProvider).trim();
+  }
+  if (patch.escrowEwalletNumber !== undefined && String(patch.escrowEwalletNumber).trim()) {
+    next.escrowEwalletNumber = String(patch.escrowEwalletNumber).trim();
+  }
+  if (patch.escrowEwalletHolder !== undefined && String(patch.escrowEwalletHolder).trim()) {
+    next.escrowEwalletHolder = String(patch.escrowEwalletHolder).trim();
   }
   if (patch.requireEmailVerification !== undefined) {
     next.requireEmailVerification = Boolean(patch.requireEmailVerification);

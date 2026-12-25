@@ -71,7 +71,7 @@ async function seedDatabase({ closePool = true } = {}) {
         hp: '081234567890',
         alamat: 'Jl. Jenderal Soedirman No. 45, Purwokerto',
         pengiriman: 'Kurir ReUse Reguler (Rp 15.000)',
-        pembayaran: 'QRIS',
+        pembayaran: 'Transfer Bank',
         voucher: 'HEMAT10',
         total: 685000,
         status: 'Selesai',

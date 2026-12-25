@@ -1,12 +1,70 @@
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
+const jwt = require('jsonwebtoken');
 const db = require('../shared/db');
 const { createServiceApp, attachErrorHandlers, asyncHandler } = require('../shared/http');
 const { getSettings } = require('../shared/settings');
 
 const PORT = parseInt(process.env.PRODUCT_SERVICE_PORT, 10) || 3002;
+const JWT_SECRET = process.env.JWT_SECRET || 'reuse_market_jwt_secret_2026';
 const app = createServiceApp('product-service');
+
+let qaTableReadyPromise = null;
+
+async function ensureQATable() {
+  if (!qaTableReadyPromise) {
+    qaTableReadyPromise = db.query(`
+      CREATE TABLE IF NOT EXISTS tanya_jawab (
+        id_qa INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        id_produk INT(11) NOT NULL,
+        id_penanya INT(11) DEFAULT NULL,
+        nama_penanya VARCHAR(100) NOT NULL,
+        pertanyaan TEXT NOT NULL,
+        jawaban TEXT DEFAULT NULL,
+        dijawab_oleh VARCHAR(100) DEFAULT NULL,
+        id_penjawab INT(11) DEFAULT NULL,
+        dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP(),
+        dijawab_pada DATETIME DEFAULT NULL,
+        KEY idx_qa_produk (id_produk),
+        KEY idx_qa_penanya (id_penanya),
+        CONSTRAINT tanya_jawab_ibfk_1
+          FOREIGN KEY (id_produk) REFERENCES produk(id_produk)
+          ON DELETE CASCADE,
+        CONSTRAINT tanya_jawab_ibfk_2
+          FOREIGN KEY (id_penanya) REFERENCES pengguna(id_pengguna)
+          ON DELETE SET NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `).catch((err) => {
+      qaTableReadyPromise = null;
+      throw err;
+    });
+  }
+  return qaTableReadyPromise;
+}
+
+function getOptionalAuthUserId(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  try {
+    const payload = jwt.verify(header.slice(7), JWT_SECRET);
+    return Number(payload.id_pengguna || payload.id_user || 0) || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function createQANotification(userId, title, message, icon = 'message-circle-question') {
+  if (!userId) return;
+  try {
+    await db.query(
+      'INSERT INTO notifikasi (id_pengguna, judul, pesan, ikon) VALUES (?, ?, ?, ?)',
+      [Number(userId), String(title).slice(0, 150), String(message), icon]
+    );
+  } catch (err) {
+    // Ignore notification failure so Q&A request still succeeds
+  }
+}
 
 const UPLOAD_DIR = path.resolve(__dirname, '../../public/uploads');
 if (!fs.existsSync(UPLOAD_DIR)) {
@@ -98,14 +156,20 @@ app.get('/products', asyncHandler(async (req, res) => {
       p.*,
       u.nama AS owner_name,
       u.email AS owner_email,
+      pp.nama_toko AS seller_store_name,
+      pp.metode_pencairan AS seller_payout_method,
+      pp.provider_pencairan AS seller_payout_provider,
+      pp.nomor_rekening AS seller_payout_number,
+      pp.atas_nama AS seller_payout_holder,
       COALESCE(s.sold_qty, 0) AS sold_qty
     FROM produk p
     LEFT JOIN pengguna u ON u.id_pengguna = p.id_pengguna
+    LEFT JOIN profil_penjual pp ON pp.id_pengguna = p.id_pengguna
     LEFT JOIN (
       SELECT dp.id_produk, SUM(dp.jumlah) AS sold_qty
       FROM detail_pesanan dp
       JOIN pesanan o ON o.id_pesanan = dp.id_pesanan
-      WHERE o.status_pesanan != 'Dibatalkan'
+      WHERE o.status_pesanan != 'Dibatalkan' AND COALESCE(o.status_pembayaran, '') != 'Kedaluwarsa'
       GROUP BY dp.id_produk
     ) s ON s.id_produk = p.id_produk
     WHERE 1=1
@@ -142,21 +206,271 @@ app.get('/products', asyncHandler(async (req, res) => {
   sql += ' ORDER BY p.id_produk DESC';
 
   const [rows] = await db.query(sql, params);
+  await attachSellerPayoutAccounts(rows);
   res.json({ status: 'success', data: rows });
+}));
+
+async function attachSellerPayoutAccounts(productRows) {
+  if (!productRows.length) return productRows;
+  const sellerIds = [...new Set(productRows.map((r) => r.id_pengguna).filter(Boolean))];
+  const accMap = new Map();
+
+  if (sellerIds.length) {
+    try {
+      const [accRows] = await db.query(
+        `SELECT id_rekening, id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama
+         FROM rekening_penjual
+         WHERE id_pengguna IN (?)
+         ORDER BY is_utama DESC, id_rekening ASC`,
+        [sellerIds]
+      );
+      for (const a of accRows) {
+        if (!accMap.has(a.id_pengguna)) accMap.set(a.id_pengguna, []);
+        accMap.get(a.id_pengguna).push({ ...a, is_utama: Number(a.is_utama) ? 1 : 0 });
+      }
+    } catch (err) {
+      if (err?.code !== 'ER_NO_SUCH_TABLE') throw err;
+    }
+  }
+
+  for (const row of productRows) {
+    let list = accMap.get(row.id_pengguna) || [];
+    if (!list.length && row.seller_payout_number && row.seller_payout_provider) {
+      list = [{
+        id_rekening: null,
+        id_pengguna: row.id_pengguna,
+        metode_pencairan: row.seller_payout_method || 'Bank',
+        provider_pencairan: row.seller_payout_provider,
+        nomor_rekening: row.seller_payout_number,
+        atas_nama: row.seller_payout_holder || row.nama_penjual || row.owner_name || '',
+        is_utama: 1
+      }];
+    }
+    row.seller_payout_accounts = list;
+    if (list.length) {
+      const primary = list.find((a) => a.is_utama === 1) || list[0];
+      row.seller_payout_method = primary.metode_pencairan;
+      row.seller_payout_provider = primary.provider_pencairan;
+      row.seller_payout_number = primary.nomor_rekening;
+      row.seller_payout_holder = primary.atas_nama;
+    }
+  }
+  return productRows;
+}
+
+// GET /products/qa/seller/:id_pengguna - daftar semua Q&A pada produk milik penjual
+app.get('/products/qa/seller/:id_pengguna', asyncHandler(async (req, res) => {
+  await ensureQATable();
+  const idPengguna = parseInt(req.params.id_pengguna, 10);
+  if (!idPengguna) {
+    return res.status(400).json({ status: 'error', message: 'id_pengguna penjual tidak valid.' });
+  }
+
+  const [rows] = await db.query(
+    `SELECT
+       q.*,
+       p.nama_barang,
+       p.kategori,
+       p.harga,
+       p.gambar,
+       p.terjual,
+       p.nama_penjual,
+       p.id_pengguna AS seller_id
+     FROM tanya_jawab q
+     JOIN produk p ON p.id_produk = q.id_produk
+     WHERE p.id_pengguna = ?
+     ORDER BY (q.jawaban IS NULL OR TRIM(q.jawaban) = '') DESC, q.id_qa DESC`,
+    [idPengguna]
+  );
+  res.json({ status: 'success', data: rows });
+}));
+
+// POST /products/qa/:id_qa/reply - balas pertanyaan pembeli (khusus penjual pemilik produk)
+app.post('/products/qa/:id_qa/reply', asyncHandler(async (req, res) => {
+  await ensureQATable();
+  const idQa = parseInt(req.params.id_qa, 10);
+  const authUserId = getOptionalAuthUserId(req);
+  const bodyUserId = parseInt(req.body.id_pengguna ?? req.body.id_user, 10) || null;
+  const actorUserId = authUserId || bodyUserId;
+  const jawaban = String(req.body.jawaban ?? req.body.answer ?? '').trim();
+
+  if (!idQa) {
+    return res.status(400).json({ status: 'error', message: 'id_qa tidak valid.' });
+  }
+  if (!actorUserId) {
+    return res.status(401).json({ status: 'error', message: 'Login sebagai penjual terlebih dahulu.' });
+  }
+  if (jawaban.length < 2) {
+    return res.status(400).json({ status: 'error', message: 'Balasan minimal 2 karakter.' });
+  }
+
+  const [rows] = await db.query(
+    `SELECT q.*, p.id_pengguna AS seller_id, p.nama_barang, p.nama_penjual, u.nama AS seller_account_name
+     FROM tanya_jawab q
+     JOIN produk p ON p.id_produk = q.id_produk
+     LEFT JOIN pengguna u ON u.id_pengguna = p.id_pengguna
+     WHERE q.id_qa = ?
+     LIMIT 1`,
+    [idQa]
+  );
+  if (!rows.length) {
+    return res.status(404).json({ status: 'error', message: 'Pertanyaan tidak ditemukan.' });
+  }
+
+  const row = rows[0];
+  if (Number(row.seller_id) !== Number(actorUserId)) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Hanya penjual produk ini yang dapat membalas pertanyaan pembeli.'
+    });
+  }
+
+  const rawSellerName = String(req.body.nama_penjawab || row.seller_account_name || row.nama_penjual || 'Penjual')
+    .trim()
+    .replace(/\s*\(Penjual\)$/i, '');
+  const answeredBy = `${rawSellerName} (Penjual)`.slice(0, 100);
+
+  await db.query(
+    'UPDATE tanya_jawab SET jawaban = ?, dijawab_oleh = ?, id_penjawab = ?, dijawab_pada = NOW() WHERE id_qa = ?',
+    [jawaban, answeredBy, actorUserId, idQa]
+  );
+
+  const [updated] = await db.query('SELECT * FROM tanya_jawab WHERE id_qa = ?', [idQa]);
+  if (row.id_penanya && Number(row.id_penanya) !== Number(actorUserId)) {
+    await createQANotification(
+      row.id_penanya,
+      'Pertanyaanmu Dibalas Penjual',
+      `${rawSellerName} membalas di "${row.nama_barang}": "${jawaban.slice(0, 90)}"`,
+      'message-circle-check'
+    );
+  }
+
+  res.json({
+    status: 'success',
+    message: 'Jawaban penjual berhasil dipublikasikan.',
+    data: updated[0]
+  });
+}));
+
+// GET /products/:id/qa - ambil daftar tanya jawab publik produk
+app.get('/products/:id/qa', asyncHandler(async (req, res) => {
+  await ensureQATable();
+  const idProduk = parseInt(req.params.id, 10);
+  if (!idProduk) {
+    return res.status(400).json({ status: 'error', message: 'id_produk tidak valid.' });
+  }
+  const [rows] = await db.query(
+    'SELECT * FROM tanya_jawab WHERE id_produk = ? ORDER BY id_qa DESC',
+    [idProduk]
+  );
+  res.json({ status: 'success', data: rows });
+}));
+
+// POST /products/:id/qa - kirim pertanyaan pembeli untuk produk
+app.post('/products/:id/qa', asyncHandler(async (req, res) => {
+  await ensureQATable();
+  const idProduk = parseInt(req.params.id, 10);
+  const authUserId = getOptionalAuthUserId(req);
+  const bodyUserId = parseInt(req.body.id_pengguna ?? req.body.id_user, 10) || null;
+  const actorUserId = authUserId || bodyUserId;
+  const syncFromLocal = Boolean(req.body.sync_from_local);
+  const pertanyaan = String(req.body.pertanyaan ?? req.body.question ?? '').trim();
+
+  if (!idProduk) {
+    return res.status(400).json({ status: 'error', message: 'id_produk tidak valid.' });
+  }
+  if (pertanyaan.length < 3) {
+    return res.status(400).json({ status: 'error', message: 'Pertanyaan minimal 3 karakter.' });
+  }
+  if (!syncFromLocal && !actorUserId) {
+    return res.status(401).json({ status: 'error', message: 'Silakan login terlebih dahulu untuk bertanya.' });
+  }
+
+  const [prodRows] = await db.query(
+    'SELECT id_produk, id_pengguna, nama_barang FROM produk WHERE id_produk = ? LIMIT 1',
+    [idProduk]
+  );
+  if (!prodRows.length) {
+    return res.status(404).json({ status: 'error', message: 'Produk tidak ditemukan.' });
+  }
+  const prod = prodRows[0];
+
+  if (!syncFromLocal && actorUserId && Number(prod.id_pengguna) === Number(actorUserId)) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Kamu adalah penjual produk ini. Gunakan kolom Balas pada pertanyaan pembeli.'
+    });
+  }
+
+  if (syncFromLocal) {
+    const [existing] = await db.query(
+      'SELECT * FROM tanya_jawab WHERE id_produk = ? AND LOWER(TRIM(pertanyaan)) = LOWER(TRIM(?)) LIMIT 1',
+      [idProduk, pertanyaan]
+    );
+    if (existing.length) {
+      return res.json({ status: 'success', deduplicated: true, data: existing[0] });
+    }
+  }
+
+  let namaPenanya = String(req.body.nama_penanya ?? req.body.asker ?? '').trim();
+  let finalAskerId = syncFromLocal ? (bodyUserId || null) : actorUserId;
+  if (!syncFromLocal && actorUserId) {
+    const [uRows] = await db.query('SELECT id_pengguna, nama FROM pengguna WHERE id_pengguna = ? LIMIT 1', [actorUserId]);
+    if (uRows.length) {
+      namaPenanya = uRows[0].nama;
+    }
+  }
+  if (syncFromLocal && finalAskerId) {
+    const [uRows] = await db.query('SELECT id_pengguna FROM pengguna WHERE id_pengguna = ? LIMIT 1', [finalAskerId]);
+    if (!uRows.length) finalAskerId = null;
+  }
+  if (!namaPenanya) namaPenanya = 'Pembeli ReUse';
+
+  const jawabanSync = syncFromLocal && req.body.jawaban ? String(req.body.jawaban).trim() : null;
+  const dijawabOlehSync = syncFromLocal && req.body.dijawab_oleh ? String(req.body.dijawab_oleh).trim().slice(0, 100) : null;
+
+  const [result] = await db.query(
+    `INSERT INTO tanya_jawab (id_produk, id_penanya, nama_penanya, pertanyaan, jawaban, dijawab_oleh, dijawab_pada)
+     VALUES (?, ?, ?, ?, ?, ?, ${jawabanSync ? 'NOW()' : 'NULL'})`,
+    [idProduk, finalAskerId, namaPenanya.slice(0, 100), pertanyaan, jawabanSync, dijawabOlehSync]
+  );
+
+  const [inserted] = await db.query('SELECT * FROM tanya_jawab WHERE id_qa = ?', [result.insertId]);
+  if (!syncFromLocal && prod.id_pengguna && Number(prod.id_pengguna) !== Number(finalAskerId)) {
+    await createQANotification(
+      prod.id_pengguna,
+      'Pertanyaan Pembeli Baru',
+      `${namaPenanya} bertanya pada "${prod.nama_barang}": "${pertanyaan.slice(0, 90)}"`,
+      'message-circle-question'
+    );
+  }
+
+  res.status(201).json({
+    status: 'success',
+    message: 'Pertanyaan publik berhasil dikirim.',
+    data: inserted[0]
+  });
 }));
 
 // GET /products/:id - single produk
 app.get('/products/:id', asyncHandler(async (req, res) => {
   const [rows] = await db.query(
-    `SELECT p.*, u.nama AS owner_name, u.email AS owner_email
+    `SELECT p.*, u.nama AS owner_name, u.email AS owner_email,
+            pp.nama_toko AS seller_store_name,
+            pp.metode_pencairan AS seller_payout_method,
+            pp.provider_pencairan AS seller_payout_provider,
+            pp.nomor_rekening AS seller_payout_number,
+            pp.atas_nama AS seller_payout_holder
      FROM produk p
      LEFT JOIN pengguna u ON u.id_pengguna = p.id_pengguna
+     LEFT JOIN profil_penjual pp ON pp.id_pengguna = p.id_pengguna
      WHERE p.id_produk = ?`,
     [req.params.id]
   );
   if (!rows.length) {
     return res.status(404).json({ status: 'error', message: 'Produk tidak ditemukan.' });
   }
+  await attachSellerPayoutAccounts(rows);
   res.json({ status: 'success', data: rows[0] });
 }));
 
@@ -197,11 +511,25 @@ app.post('/products', asyncHandler(async (req, res) => {
       [idPengguna]
     );
     sellerProfile = spRows[0] || null;
-    if (!sellerProfile || !sellerProfile.nama_toko || !sellerProfile.provider_pencairan || !sellerProfile.nomor_rekening || !sellerProfile.atas_nama) {
+    let payoutCount = 0;
+    try {
+      const [cntRows] = await db.query(
+        'SELECT COUNT(*) AS cnt FROM rekening_penjual WHERE id_pengguna = ?',
+        [idPengguna]
+      );
+      payoutCount = Number(cntRows[0]?.cnt || 0);
+    } catch (err) {
+      if (err?.code !== 'ER_NO_SUCH_TABLE') throw err;
+    }
+
+    const hasLegacyPayout = Boolean(
+      sellerProfile && sellerProfile.provider_pencairan && sellerProfile.nomor_rekening && sellerProfile.atas_nama
+    );
+    if (!sellerProfile || !sellerProfile.nama_toko || (!payoutCount && !hasLegacyPayout)) {
       return res.status(403).json({
         status: 'error',
         code: 'SELLER_PROFILE_REQUIRED',
-        message: 'Lengkapi profil toko dan nomor rekening / e-wallet pencairan dana terlebih dahulu sebelum menjual barang.'
+        message: 'Lengkapi profil toko dan minimal 1 rekening Bank atau E-Wallet pencairan dana terlebih dahulu sebelum menjual barang.'
       });
     }
   }
@@ -385,6 +713,9 @@ app.post('/favorites/toggle', asyncHandler(async (req, res) => {
 attachErrorHandlers(app, 'product-service');
 
 function startServer(port = PORT) {
+  ensureQATable().catch((err) => {
+    console.error('[product-service] Gagal inisialisasi tabel tanya_jawab:', err.message);
+  });
   return app.listen(port, () => {
     console.log(`📦 product-service berjalan di http://127.0.0.1:${port} (db_reuse)`);
   });

@@ -88,6 +88,24 @@ INSERT INTO `pengguna` (`id_pengguna`, `nama`, `email`, `password`, `no_hp`, `ko
 -- --------------------------------------------------------
 
 --
+-- Struktur dari tabel `notifikasi`
+--
+
+CREATE TABLE IF NOT EXISTS `notifikasi` (
+  `id_notifikasi` int(11) NOT NULL AUTO_INCREMENT,
+  `id_pengguna` int(11) NOT NULL,
+  `judul` varchar(150) NOT NULL,
+  `pesan` text NOT NULL,
+  `ikon` varchar(40) DEFAULT 'bell',
+  `dibaca` tinyint(1) DEFAULT 0,
+  `tanggal_dibuat` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id_notifikasi`),
+  KEY `idx_notif_user` (`id_pengguna`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Struktur dari tabel `pesanan`
 --
 
@@ -98,10 +116,14 @@ CREATE TABLE `pesanan` (
   `nama_penerima` varchar(100) NOT NULL,
   `no_hp` varchar(20) NOT NULL,
   `alamat` text NOT NULL,
+  `kota_pembeli` varchar(50) DEFAULT NULL,
   `opsi_pengiriman` varchar(100) NOT NULL,
   `metode_pembayaran` varchar(50) NOT NULL,
   `kode_voucher` varchar(30) DEFAULT '',
   `total_harga` int(11) NOT NULL,
+  `approval_code` varchar(40) DEFAULT NULL,
+  `qris_expires_at` datetime DEFAULT NULL,
+  `midtrans_url` varchar(500) DEFAULT NULL,
   `status_pesanan` varchar(50) DEFAULT 'Menunggu diproses',
   `tanggal_pesan` datetime DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
