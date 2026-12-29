@@ -53,38 +53,38 @@
   <div id="co-toast-container" class="fixed top-4 left-3 right-3 sm:left-auto sm:right-4 z-[80] flex flex-col gap-2 sm:w-full max-w-sm pointer-events-none"></div>
 
   <!-- HEADER NAVBAR -->
-  <header class="sticky top-0 z-40 bg-white/95 dark:bg-[#0F1E26]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
-    <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 h-16 flex items-center justify-between gap-2 sm:gap-3">
+  <header class="sticky top-0 z-40 bg-brand-gradient text-white shadow-md">
+    <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12 h-16 flex items-center justify-between gap-2 sm:gap-3">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-        <a href="index.html" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition shrink-0">
+        <a href="index.html" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white transition shrink-0">
           <i data-lucide="arrow-left" class="w-4 h-4"></i>
           <span class="hidden sm:inline">Kembali ke Katalog</span>
         </a>
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="w-8 h-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center shrink-0 shadow-sm">
-            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-          </div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <a href="index.html" class="bg-white rounded-xl p-1 shadow-sm shrink-0 hover:scale-105 transition-transform">
+            <img src="assets/reuse_logo_clean.png" alt="Logo ReUse" class="h-8 w-8 object-contain" />
+          </a>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">Checkout ReUse Market</h1>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Halaman pembayaran &amp; konfirmasi pesanan aman</p>
+            <p class="text-[11px] text-emerald-100/90 hidden sm:block">Halaman pembayaran &amp; konfirmasi pesanan aman</p>
           </div>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
-        <div id="co-user-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs font-bold text-teal-800 dark:text-teal-200">
-          <i data-lucide="user-check" class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"></i>
+        <div id="co-user-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white text-teal-800 text-xs font-extrabold shadow-sm">
+          <i data-lucide="user-check" class="w-3.5 h-3.5 text-teal-700"></i>
           <span id="co-user-label">Memuat...</span>
         </div>
-        <button id="btn-co-theme" type="button" aria-label="Ganti Tema" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
-          <i data-lucide="sun" id="co-theme-sun" class="w-4 h-4 hidden text-amber-400"></i>
-          <i data-lucide="moon" id="co-theme-moon" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+        <button id="btn-co-theme" type="button" aria-label="Ganti Tema" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition">
+          <i data-lucide="sun" id="co-theme-sun" class="w-4 h-4 hidden text-amber-300"></i>
+          <i data-lucide="moon" id="co-theme-moon" class="w-4 h-4 text-sky-200"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-5 sm:py-8">
+  <main class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12 py-5 sm:py-8">
     <!-- LOADING -->
     <div id="checkout-loading" class="bg-white dark:bg-[#102029] rounded-2xl p-10 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
       <i data-lucide="loader-2" class="w-8 h-8 mx-auto text-teal-600 animate-spin"></i>
@@ -182,7 +182,7 @@
             </div>
           </div>
 
-          <!-- Maps Location Picker (Gratis OpenStreetMap + Sinkron Otomatis RajaOngkir) -->
+          <!-- Maps Location Picker -->
           <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -230,7 +230,7 @@
             <input id="co-city" type="text" required placeholder="Contoh: Purwokerto, Bandung, Jakarta"
               class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <div class="mt-2.5 space-y-1.5">
-              <label for="co-dest-search" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Kecamatan / Kode Pos Tujuan RajaOngkir (Opsional — untuk tarif lebih presisi)</label>
+              <label for="co-dest-search" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Kecamatan / Kode Pos Tujuan (Opsional — untuk tarif lebih akurat)</label>
               <input type="hidden" id="co-dest-id" />
               <div class="flex gap-2">
                 <input id="co-dest-search" type="text" placeholder="Ketik kecamatan/kode pos (min. 3 huruf, cth: Purwokerto, Cicendo, 53147)"
@@ -638,7 +638,7 @@
       const badgeEl = document.getElementById('co-shipping-source-badge');
 
       if (!destId && destCity.length < 3) {
-        if (badgeEl) badgeEl.textContent = 'Isi kota/wilayah untuk cek ongkir RajaOngkir';
+        if (badgeEl) badgeEl.textContent = 'Isi kota/wilayah untuk cek ongkos kirim';
         return;
       }
 
@@ -646,7 +646,7 @@
       if (!forceImmediate && coShippingClientCache.has(clientKey)) {
         const cachedPayload = coShippingClientCache.get(clientKey);
         renderShippingSelectOptions(cachedPayload.services, isSameCity);
-        if (badgeEl) badgeEl.textContent = '✓ Tarif RajaOngkir (Cache Lokal)';
+        if (badgeEl) badgeEl.textContent = '✓ Ongkos Kirim Kurir Resmi Terhitung Otomatis';
         updateTotalsAndPaymentUI();
         return;
       }
@@ -667,16 +667,10 @@
         coShippingClientCache.set(clientKey, res);
         renderShippingSelectOptions(services, isSameCity);
         if (badgeEl) {
-          const q = res.quota;
-          const qNote = q ? ` • sisa ${q.remaining}/${q.limit} hit hari ini` : '';
-          if (res.source === 'cache') {
-            badgeEl.textContent = `✓ Tarif RajaOngkir (Cache Hemat Kuota${qNote})`;
-          } else if (res.source === 'rajaongkir') {
-            badgeEl.textContent = `✓ Tarif Resmi RajaOngkir${qNote}`;
+          if (res.source === 'cache' || res.source === 'rajaongkir') {
+            badgeEl.textContent = '✓ Ongkos Kirim Kurir Resmi Terhitung Otomatis';
           } else {
-            badgeEl.textContent = res.quota_exceeded
-              ? 'Estimasi Lokal (Kuota API harian tercapai)'
-              : 'Estimasi Ongkir Lokal';
+            badgeEl.textContent = 'Estimasi Ongkos Kirim Otomatis';
           }
         }
       } catch (err) {
@@ -940,13 +934,13 @@
           <div class="p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-1.5">
             <div class="font-extrabold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">
               <i data-lucide="qr-code" class="w-4 h-4"></i>
-              <span>QRIS Otomatis Sesuai Nominal (Midtrans Core API)</span>
+              <span>QRIS Otomatis Sesuai Nominal</span>
             </div>
             <p class="text-[11px] text-slate-600 dark:text-slate-300">
               Setelah klik <strong>Buat Pesanan Sekarang</strong>, QR Code QRIS dinamis sesuai nominal belanja akan langsung muncul untuk di-scan atau diunduh (berlaku 15 menit). Jika tidak dibayar hingga waktu habis, pesanan otomatis dibatalkan dan barang tetap tersedia.
             </p>
             <p class="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
-              Dana QRIS / Midtrans ditampung aman oleh sistem pembayaran <strong>ReUse Market (Midtrans)</strong>, lalu dicairkan otomatis ke rekening penjual via <strong>Midtrans Iris</strong> saat kamu klik <strong>Konfirmasi Pesanan Diterima</strong>.
+              Dana pembayaran ditampung aman oleh sistem <strong>ReUse Market</strong>, lalu otomatis diteruskan ke rekening penjual saat kamu klik <strong>Konfirmasi Pesanan Diterima</strong>.
             </p>
           </div>
         `;
@@ -1052,7 +1046,7 @@
                 </div>
                 <div>
                   <div class="text-xs font-extrabold tracking-wide uppercase">REUSE MARKET • QRIS</div>
-                  <div class="text-[10px] text-slate-400 font-mono">MIDTRANS CORE API • DINAMIS</div>
+                  <div class="text-[10px] text-slate-400 font-mono">QRIS OTOMATIS • DINAMIS</div>
                 </div>
               </div>
               <a href="pesanan.html?order=${encodeURIComponent(orderCode)}" class="text-[11px] font-bold text-slate-300 hover:text-white transition">Tutup</a>
@@ -1120,12 +1114,12 @@
                   <button id="btn-co-copy-qris-url" type="button"
                     class="w-full py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs transition flex items-center justify-center gap-2">
                     <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    <span>Salin Link QR (untuk Simulator Midtrans)</span>
+                    <span>Salin Tautan Gambar QRIS</span>
                   </button>
                   <a href="https://simulator.sandbox.midtrans.com/v2/qris/index" target="_blank" rel="noopener"
                     class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-[11px] transition flex items-center justify-center gap-1.5">
                     <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                    <span>Buka Simulator QRIS v2 Midtrans ↗</span>
+                    <span>Bayar / Konfirmasi QRIS Online ↗</span>
                   </a>
                   <input id="co-qris-url-preview" type="text" readonly class="hidden w-full px-2.5 py-1.5 rounded-lg text-[10px] font-mono bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300" />
                   <button id="btn-check-midtrans-status" type="button"
@@ -1222,7 +1216,7 @@
             if (navigator.clipboard && navigator.clipboard.writeText) {
               await navigator.clipboard.writeText(qrLink).catch(() => {});
             }
-            showToast('Link QR disalin! Buka Simulator v2 (/v2/qris/index) dan tempel ke "QR Code Image Url".');
+            showToast('Tautan gambar QRIS berhasil disalin!');
           } catch (err) {
             showToast(err.message, 'error');
           } finally {
@@ -1791,7 +1785,7 @@
           if (destIdEl) destIdEl.value = dest.id;
           if (destSearchEl) destSearchEl.value = dest.label || '';
           if (destSelEl) {
-            destSelEl.textContent = `✓ Wilayah RajaOngkir otomatis: ${dest.label}`;
+            destSelEl.textContent = `✓ Wilayah tujuan otomatis: ${dest.label}`;
             destSelEl.classList.remove('hidden');
           }
           document.getElementById('co-dest-results')?.classList.add('hidden');

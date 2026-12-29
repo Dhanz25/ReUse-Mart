@@ -1301,7 +1301,9 @@ function renderProducts() {
             '<td><div class="flex items-center gap-2">' +
                 '<button class="btn-action" title="' + (isSold ? 'Aktifkan Kembali' : 'Tandai Terjual') + '" onclick="toggleProductSold(' + p.id_produk + ', ' + (isSold ? 0 : 1) + ')"><i data-lucide="' + (isSold ? 'rotate-ccw' : 'check-square') + '" class="w-3.5 h-3.5 ' + (isSold ? 'text-brand-400' : 'text-amber-400') + '"></i></button>' +
                 '<button class="btn-action" title="Edit" onclick="openProductModal(' + p.id_produk + ')"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>' +
-                '<button class="btn-action danger" title="Hapus" onclick="deleteProduct(' + p.id_produk + ')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>' +
+                (isSold
+                    ? '<button class="btn-action opacity-40 cursor-not-allowed" disabled title="Produk yang sudah terjual tidak dapat dihapus"><i data-lucide="lock" class="w-3.5 h-3.5"></i></button>'
+                    : '<button class="btn-action danger" title="Hapus" onclick="deleteProduct(' + p.id_produk + ')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>') +
             '</div></td>' +
             '</tr>';
     }).join('');
@@ -1417,6 +1419,10 @@ async function toggleProductSold(id, nextSold) {
 function deleteProduct(id) {
     const p = productsData.find(function (x) { return Number(x.id_produk) === Number(id); });
     if (!p) return;
+    if (Number(p.terjual) === 1) {
+        adminToast('Produk yang sudah habis terjual tidak dapat dihapus.', 'alert-circle');
+        return;
+    }
     showConfirm('Hapus Produk?', 'Hapus "' + p.nama_barang + '"?', 'Hapus', 'bg-red-600 hover:bg-red-700', async function () {
         try {
             await apiRequest('/products/' + id, { method: 'DELETE' });

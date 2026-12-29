@@ -639,8 +639,40 @@ app.patch('/products/:id/status', asyncHandler(async (req, res) => {
   res.json({ status: 'success', message: 'Status produk diperbarui.', data: updated[0] });
 }));
 
-// DELETE /products/:id - delete produk
+// DELETE /products/:id - delete produk (tolak jika sudah terjual atau terkait pesanan aktif/selesai)
 app.delete('/products/:id', asyncHandler(async (req, res) => {
+  const [rows] = await db.query(
+    'SELECT id_produk, nama_barang, terjual FROM produk WHERE id_produk = ? LIMIT 1',
+    [req.params.id]
+  );
+  if (!rows.length) {
+    return res.status(404).json({ status: 'error', message: 'Produk tidak ditemukan.' });
+  }
+
+  const product = rows[0];
+  if (Number(product.terjual) === 1) {
+    return res.status(409).json({
+      status: 'error',
+      message: 'Produk yang sudah habis terjual tidak dapat dihapus agar riwayat pesanan dan transaksi tetap terjaga.'
+    });
+  }
+
+  const [[orderRef]] = await db.query(
+    `SELECT COUNT(*) AS cnt
+     FROM detail_pesanan dp
+     JOIN pesanan o ON o.id_pesanan = dp.id_pesanan
+     WHERE dp.id_produk = ?
+       AND COALESCE(o.status_pesanan, '') != 'Dibatalkan'
+       AND COALESCE(o.status_pembayaran, '') != 'Kedaluwarsa'`,
+    [req.params.id]
+  );
+  if (Number(orderRef?.cnt || 0) > 0) {
+    return res.status(409).json({
+      status: 'error',
+      message: 'Produk yang sedang diproses atau sudah memiliki transaksi pesanan tidak dapat dihapus.'
+    });
+  }
+
   const [result] = await db.query('DELETE FROM produk WHERE id_produk = ?', [req.params.id]);
   if (!result.affectedRows) {
     return res.status(404).json({ status: 'error', message: 'Produk tidak ditemukan.' });

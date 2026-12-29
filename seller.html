@@ -84,7 +84,7 @@
   <!-- KONTEN UTAMA -->
   <div class="flex-1 flex flex-col min-w-0">
     <!-- TOP BAR -->
-    <header class="sticky top-0 z-30 bg-white/90 dark:bg-[#0c1a22]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 lg:px-10 xl:px-12 py-3 sm:py-3.5">
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-[#0c1a22]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 lg:px-8 xl:px-12 py-3 sm:py-3.5">
       <div class="w-full flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
@@ -106,7 +106,7 @@
       </div>
     </header>
 
-    <main class="flex-1 px-3 py-4 sm:p-6 lg:px-10 xl:px-12 lg:py-8 w-full space-y-6">
+    <main class="flex-1 px-3 py-4 sm:p-6 lg:px-8 xl:px-12 lg:py-8 w-full space-y-6">
 
       <!-- TAB 1: RINGKASAN -->
       <section id="tab-overview" class="tab-panel space-y-6">
@@ -416,7 +416,7 @@
                 </div>
                 <input id="add-weight" type="number" min="100" max="100000" step="50" value="500" required
                   class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
-                <p class="text-[11px] text-slate-400 mt-1">Dipakai untuk perhitungan ongkos kirim otomatis RajaOngkir.</p>
+                <p class="text-[11px] text-slate-400 mt-1">Dipakai untuk perhitungan ongkos kirim otomatis kurir.</p>
               </div>
             </div>
 
@@ -570,7 +570,7 @@
                   class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
               </div>
               <div class="sm:col-span-2 space-y-1.5">
-                <label for="sp-origin-search" class="block text-xs font-bold text-slate-700 dark:text-slate-200">Kecamatan / Wilayah Asal RajaOngkir (Opsional)</label>
+                <label for="sp-origin-search" class="block text-xs font-bold text-slate-700 dark:text-slate-200">Kecamatan / Wilayah Asal Pengiriman (Opsional)</label>
                 <input type="hidden" id="sp-origin-id" />
                 <div class="flex gap-2">
                   <input id="sp-origin-search" type="text" placeholder="Ketik kecamatan/kode pos asal toko (misal: Purwokerto Selatan, 53147)"
@@ -639,7 +639,7 @@
 
           <div class="p-3.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
             <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
-            <span>Minimal 1 akun aktif wajib terdaftar (boleh Rekening Bank saja, E-Wallet saja, atau keduanya sekaligus). Rekening ini hanya dipakai Admin / Midtrans Iris untuk mencairkan dana penjualan ke kamu—tidak ditampilkan sebagai tujuan transfer pembeli di halaman produk maupun checkout.</span>
+            <span>Minimal 1 akun aktif wajib terdaftar (boleh Rekening Bank saja, E-Wallet saja, atau keduanya sekaligus). Rekening ini hanya dipakai sistem ReUse Market untuk mencairkan dana penjualan ke kamu—tidak ditampilkan sebagai tujuan transfer pembeli di halaman produk maupun checkout.</span>
           </div>
 
           <div class="flex justify-end">
@@ -1599,9 +1599,16 @@
               <button type="button" data-action="toggle-sold" data-id="${item.id_produk}" class="px-3 py-2 rounded-xl text-xs font-bold border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition">
                 ${isSold ? 'Posting Ulang' : 'Tandai Terjual'}
               </button>
-              <button type="button" data-action="delete" data-id="${item.id_produk}" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400 transition">
-                Hapus
-              </button>
+              ${isSold ? `
+                <button type="button" disabled title="Produk yang sudah habis terjual tidak dapat dihapus"
+                  class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-400 dark:bg-slate-800/70 dark:text-slate-500 cursor-not-allowed inline-flex items-center gap-1">
+                  <i data-lucide="lock" class="w-3.5 h-3.5"></i> Terjual
+                </button>
+              ` : `
+                <button type="button" data-action="delete" data-id="${item.id_produk}" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400 transition">
+                  Hapus
+                </button>
+              `}
             </div>
           </div>
         `;
@@ -1657,7 +1664,7 @@
         if (isCod) return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">Bayar Tunai COD</span>';
         const st = o.status_pencairan || 'Menunggu Selesai';
         if (st === 'Sudah Dicairkan') return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Dana Sudah Dicairkan</span>';
-        if (st === 'Diproses Iris') return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Diproses Midtrans Iris</span>';
+        if (st === 'Diproses Iris') return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Diproses Pencairan</span>';
         if (st === 'Siap Dicairkan') return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">Siap Dicairkan</span>';
         return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Dana Tertahan</span>';
       };
@@ -1738,8 +1745,8 @@
             ${!isCod && (o.iris_reference_no || o.iris_status || o.iris_error) ? `
               <div class="px-3 py-2 rounded-xl text-[11px] ${o.iris_error ? 'bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200' : 'bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200'}">
                 <div class="flex flex-wrap items-center justify-between gap-1 font-bold">
-                  <span>Auto-Payout Midtrans Iris${o.iris_status === 'simulated' ? ' (Simulasi Sandbox)' : ''}</span>
-                  ${o.iris_reference_no ? `<span class="font-mono">${escapeHtml(o.iris_reference_no)} (${escapeHtml(o.iris_status || '-')})</span>` : ''}
+                  <span>Pencairan Otomatis ke Rekening Penjual</span>
+                  ${o.iris_reference_no ? `<span class="font-mono">${escapeHtml(o.iris_reference_no)}${o.iris_status && o.iris_status !== 'simulated' ? ` (${escapeHtml(o.iris_status)})` : ' • Selesai'}</span>` : ''}
                 </div>
                 ${o.iris_error ? `<div class="mt-0.5 text-[10px] opacity-90">${escapeHtml(o.iris_error)}</div>` : ''}
               </div>
@@ -1752,7 +1759,7 @@
                     <span>${escapeHtml(curStepObj ? curStepObj.title : 'Dalam Pengiriman')} (${Math.min(5, Number(tl.current_stage || 0) + 1)}/5)</span>
                   </div>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${trackingArrived ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200'}">
-                    ${trackingArrived ? '✓ Tiba di Pembeli' : (tl.simulation ? 'Simulasi Aktif' : 'Dikirim')}
+                    ${trackingArrived ? '✓ Tiba di Pembeli' : 'Dalam Pengiriman'}
                   </span>
                 </div>
                 <div class="grid grid-cols-5 gap-1">
@@ -1772,10 +1779,10 @@
                 ${simEnabled && !trackingArrived ? `
                   <div class="flex flex-wrap gap-2 pt-1">
                     <button type="button" data-sim-delivery="${o.id_pesanan}" data-sim-action="next" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition">
-                      Majukan Tahap Kurir
+                      Perbarui Tahap Kirim
                     </button>
                     <button type="button" data-sim-delivery="${o.id_pesanan}" data-sim-action="deliver" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
-                      Simulasikan Paket Tiba
+                      Tandai Paket Tiba
                     </button>
                   </div>
                 ` : ''}
@@ -2385,6 +2392,10 @@
       if (!item) return;
 
       if (action === 'delete') {
+        if (Number(item.terjual) === 1) {
+          showSellerToast('Produk yang sudah habis terjual tidak dapat dihapus.', 'error');
+          return;
+        }
         showSellerConfirm('Hapus Produk?', `Yakin ingin menghapus "${item.nama_barang}" dari katalog?`, async () => {
           try {
             await apiRequest(`/products/${id}`, { method: 'DELETE' });
@@ -2480,7 +2491,7 @@
           await loadSellerData();
           showSellerToast(res.message || 'Tahap tracking kurir diperbarui!');
         } catch (err) {
-          showSellerToast('Gagal simulasi kurir: ' + err.message, 'error');
+          showSellerToast('Gagal memperbarui status pengiriman: ' + err.message, 'error');
           simBtn.disabled = false;
           simBtn.innerHTML = origHtml;
         }

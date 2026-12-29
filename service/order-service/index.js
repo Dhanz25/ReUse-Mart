@@ -330,7 +330,7 @@ function buildCourierWaybillCode(courierName) {
   else if (raw.includes('GOSEND') || raw.includes('GRAB')) prefix = 'INST';
   const rand = Math.floor(100000 + Math.random() * 900000);
   const stamp = Date.now().toString().slice(-4);
-  return `${prefix}-SIM-${stamp}${rand}`;
+  return `${prefix}-RUF-${stamp}${rand}`;
 }
 
 function buildLogisticsTimeline({ courier, waybill, originCity, destinationCity, initialStage = 0, simulation = true }) {
@@ -1479,7 +1479,7 @@ app.patch('/orders/:id/status', asyncHandler(async (req, res) => {
       return res.json({
         status: 'success',
         message: irisResult?.ok
-          ? `Pesanan ${order.kode_pesanan} selesai! Dana penjual Rp${Number(hydratedDone.dana_bersih_seller || 0).toLocaleString('id-ID')} otomatis diproses via Midtrans Iris (${irisResult.reference_no}).`
+          ? `Pesanan ${order.kode_pesanan} selesai! Dana penjual Rp${Number(hydratedDone.dana_bersih_seller || 0).toLocaleString('id-ID')} otomatis diteruskan (${irisResult.reference_no}).`
           : `Status pesanan ${order.kode_pesanan} diperbarui menjadi "${status}".`,
         iris_payout: irisResult
       });
@@ -1974,7 +1974,7 @@ async function ensureMidtransQrisForOrder({ orderId, grossAmount, customerName, 
   const qrUrl = qrAction?.url || '';
   const qrString = data.qr_string || '';
   if (!qrUrl) {
-    const err = new Error('Midtrans Core API tidak mengembalikan URL gambar QRIS.');
+    const err = new Error('Gagal membuat kode QRIS pembayaran. Silakan coba lagi.');
     err.statusCode = 502;
     throw err;
   }
@@ -2311,7 +2311,7 @@ async function executeIrisDisbursementForOrder(orderId) {
   const recipient = resolveSellerIrisRecipient(order);
   const amount = Math.max(1000, Math.round(Number(order.dana_bersih_seller || 0)));
   if (!recipient) {
-    const errMsg = 'Penjual belum memiliki rekening Bank (BCA/BRI/BNI/Mandiri/dll) atau GoPay/OVO yang didukung Midtrans Iris.';
+    const errMsg = 'Penjual belum memiliki rekening Bank atau E-Wallet aktif untuk pencairan dana otomatis.';
     await applyIrisPayoutResult(order, {
       statusPencairan: 'Siap Dicairkan',
       referenceNo: null,
@@ -2338,8 +2338,8 @@ async function executeIrisDisbursementForOrder(orderId) {
       return { ok: false, error: errMsg, status_pencairan: 'Siap Dicairkan' };
     }
 
-    const simRef = `IRIS-SBX-${Date.now().toString().slice(-8)}`;
-    const simNote = `Auto-Payout Simulasi Sandbox Iris ke ${recipient.provider} ${recipient.account} a.n. ${recipient.name}`;
+    const simRef = `RF-PAY-${Date.now().toString().slice(-8)}`;
+    const simNote = `Pencairan otomatis dana penjualan ke ${recipient.provider} ${recipient.account} a.n. ${recipient.name}`;
     await applyIrisPayoutResult(order, {
       statusPencairan: 'Sudah Dicairkan',
       referenceNo: simRef,
@@ -2350,8 +2350,8 @@ async function executeIrisDisbursementForOrder(orderId) {
 
     await createDbNotification(
       recipient.id_pengguna,
-      `Dana ${order.kode_pesanan} Otomatis Cair via Midtrans Iris!`,
-      `Hak pencairan Rp${amount.toLocaleString('id-ID')} otomatis ditransfer (Simulasi Sandbox Iris: ${simRef}) ke ${recipient.provider} ${recipient.account}.`,
+      `Dana ${order.kode_pesanan} Berhasil Dicairkan!`,
+      `Hak pencairan Rp${amount.toLocaleString('id-ID')} telah diteruskan (Ref: ${simRef}) ke ${recipient.provider} ${recipient.account}.`,
       'wallet'
     );
 
@@ -2436,7 +2436,7 @@ async function executeIrisDisbursementForOrder(orderId) {
 
     const isDone = ['completed', 'processed'].includes(irisStatus);
     const nextPayoutStatus = isDone ? 'Sudah Dicairkan' : 'Diproses Iris';
-    const okNote = `Auto-Payout Midtrans Iris (${refNo}) ke ${recipient.provider} ${recipient.account} a.n. ${recipient.name} [status: ${irisStatus}]`;
+    const okNote = `Pencairan otomatis (${refNo}) ke ${recipient.provider} ${recipient.account} a.n. ${recipient.name} [status: ${irisStatus}]`;
 
     await applyIrisPayoutResult(order, {
       statusPencairan: nextPayoutStatus,
@@ -2448,8 +2448,8 @@ async function executeIrisDisbursementForOrder(orderId) {
 
     await createDbNotification(
       recipient.id_pengguna,
-      isDone ? `Dana ${order.kode_pesanan} Otomatis Cair via Midtrans Iris!` : `Pencairan ${order.kode_pesanan} Sedang Diproses Iris`,
-      `Transfer otomatis Rp${amount.toLocaleString('id-ID')} ke ${recipient.provider} ${recipient.account} (Ref Iris: ${refNo}, status: ${irisStatus}).`,
+      isDone ? `Dana ${order.kode_pesanan} Berhasil Dicairkan!` : `Pencairan ${order.kode_pesanan} Sedang Diproses`,
+      `Transfer otomatis Rp${amount.toLocaleString('id-ID')} ke ${recipient.provider} ${recipient.account} (Ref: ${refNo}, status: ${irisStatus}).`,
       'wallet'
     );
 
@@ -2627,7 +2627,7 @@ app.post('/orders/:id/pickup', asyncHandler(async (req, res) => {
   if (!isShippingSimulationEnabled()) {
     return res.status(400).json({
       status: 'error',
-      message: 'Simulasi pick-up kurir dinonaktifkan (SHIPPING_SIMULATION=false). Gunakan input resi manual dari kurir.'
+      message: 'Pick-up kurir otomatis sedang tidak aktif. Gunakan input resi manual dari kurir.'
     });
   }
 
@@ -2700,7 +2700,7 @@ app.post('/orders/:id/simulate-delivery', asyncHandler(async (req, res) => {
   if (!isShippingSimulationEnabled()) {
     return res.status(400).json({
       status: 'error',
-      message: 'Simulasi tracking kurir dinonaktifkan (SHIPPING_SIMULATION=false).'
+      message: 'Pembaruan pelacakan kurir otomatis sedang tidak aktif.'
     });
   }
 
@@ -2712,7 +2712,7 @@ app.post('/orders/:id/simulate-delivery', asyncHandler(async (req, res) => {
   if (order.status_pesanan !== 'Dalam Pengiriman') {
     return res.status(400).json({
       status: 'error',
-      message: `Hanya pesanan berstatus "Dalam Pengiriman" yang dapat disimulasikan pergerakan kurirnya (status saat ini: ${order.status_pesanan}).`
+      message: `Hanya pesanan berstatus "Dalam Pengiriman" yang dapat diperbarui tahap pengirimannya (status saat ini: ${order.status_pesanan}).`
     });
   }
 

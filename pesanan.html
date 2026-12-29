@@ -52,39 +52,39 @@
   <div id="po-toast-container" class="fixed top-4 left-3 right-3 sm:left-auto sm:right-4 z-[80] flex flex-col gap-2 sm:w-full max-w-sm pointer-events-none"></div>
 
   <!-- HEADER NAVBAR -->
-  <header class="sticky top-0 z-40 bg-white/95 dark:bg-[#0F1E26]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
-    <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 h-16 flex items-center justify-between gap-2 sm:gap-3">
+  <header class="sticky top-0 z-40 bg-brand-gradient text-white shadow-md">
+    <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12 h-16 flex items-center justify-between gap-2 sm:gap-3">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <a id="btn-po-back" href="index.html"
-          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition shrink-0">
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white transition shrink-0">
           <i data-lucide="arrow-left" class="w-4 h-4"></i>
           <span id="btn-po-back-text" class="hidden sm:inline">Kembali ke Katalog</span>
         </a>
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="w-8 h-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center shrink-0 shadow-sm">
-            <i data-lucide="package-check" class="w-4 h-4"></i>
-          </div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <a href="index.html" class="bg-white rounded-xl p-1 shadow-sm shrink-0 hover:scale-105 transition-transform">
+            <img src="assets/reuse_logo_clean.png" alt="Logo ReUse" class="h-8 w-8 object-contain" />
+          </a>
           <div class="min-w-0">
             <h1 id="po-header-title" class="text-sm sm:text-base font-extrabold tracking-tight truncate">Pesanan Saya</h1>
-            <p id="po-header-sub" class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Riwayat transaksi, pembayaran, &amp; pelacakan kurir</p>
+            <p id="po-header-sub" class="text-[11px] text-emerald-100/90 hidden sm:block">Riwayat transaksi, pembayaran, &amp; pelacakan kurir</p>
           </div>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
         <a id="btn-po-catalog-shortcut" href="index.html"
-          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white transition">
           <i data-lucide="store" class="w-3.5 h-3.5"></i>
           <span>Katalog</span>
         </a>
-        <div id="po-user-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs font-bold text-teal-800 dark:text-teal-200">
-          <i data-lucide="user-check" class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"></i>
+        <div id="po-user-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white text-teal-800 text-xs font-extrabold shadow-sm">
+          <i data-lucide="user-check" class="w-3.5 h-3.5 text-teal-700"></i>
           <span id="po-user-label">Memuat...</span>
         </div>
         <div id="po-notif-wrap" class="relative">
           <button id="btn-po-notif" type="button" title="Notifikasi" aria-label="Notifikasi" aria-expanded="false"
-            class="relative p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
-            <i data-lucide="bell" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+            class="relative p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition">
+            <i data-lucide="bell" class="w-4 h-4"></i>
             <span id="po-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
           </button>
           <div id="po-notif-dropdown"
@@ -99,18 +99,18 @@
             <div id="po-notif-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700"></div>
           </div>
         </div>
-        <button id="btn-po-refresh" type="button" title="Muat Ulang Data" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
-          <i data-lucide="refresh-cw" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+        <button id="btn-po-refresh" type="button" title="Muat Ulang Data" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
-        <button id="btn-po-theme" type="button" aria-label="Ganti Tema" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
-          <i data-lucide="sun" id="po-theme-sun" class="w-4 h-4 hidden text-amber-400"></i>
-          <i data-lucide="moon" id="po-theme-moon" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+        <button id="btn-po-theme" type="button" aria-label="Ganti Tema" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition">
+          <i data-lucide="sun" id="po-theme-sun" class="w-4 h-4 hidden text-amber-300"></i>
+          <i data-lucide="moon" id="po-theme-moon" class="w-4 h-4 text-sky-200"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-5 sm:py-8 space-y-5 sm:space-y-6">
+  <main class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12 py-5 sm:py-8 space-y-5 sm:space-y-6">
     <!-- LOADING -->
     <div id="po-loading" class="bg-white dark:bg-[#102029] rounded-2xl p-10 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
       <i data-lucide="loader-2" class="w-8 h-8 mx-auto text-teal-600 animate-spin"></i>
@@ -885,7 +885,7 @@
         return {
           cancelled: false,
           steps: [
-            { title: 'Menunggu Pembayaran QRIS', desc: 'Tagihan QRIS dinamis diterbitkan via Midtrans Core API.', done: true, active: !isPaid },
+            { title: 'Menunggu Pembayaran QRIS', desc: 'Tagihan QRIS dinamis siap dibayar.', done: true, active: !isPaid },
             { title: 'Pembayaran Terkonfirmasi', desc: isPaid ? `Lunas otomatis (${order.approvalCode || 'Midtrans'}). Menunggu penjual mengemas.` : 'Menunggu scan pembayaran QRIS.', done: doneUntil >= 1, active: doneUntil === 1 },
             { title: 'Dikonfirmasi & Dikemas', desc: 'Penjual mengemas barang & menyiapkan pick-up kurir.', done: doneUntil >= 2, active: doneUntil === 2 },
             { title: 'Dalam Pengiriman', desc: 'Paket dikirim ke kurir & dalam perjalanan.', done: doneUntil >= 3, active: doneUntil === 3 },
@@ -1003,7 +1003,7 @@
                       <div class="text-2xl font-black text-orange-600 dark:text-amber-400">${formatRp(order.total)}</div>
                     </div>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Scan QRIS atau salin URL gambar QR lalu tempel di <strong>Simulator QRIS v2 Midtrans</strong>. Halaman ini otomatis terupdate saat pembayaran berhasil.
+                      Scan QRIS di samping atau salin tautan gambar QR untuk membayar. Halaman ini otomatis terupdate saat pembayaran berhasil.
                     </p>
                     <div class="space-y-2 pt-1">
                       <button type="button" id="btn-po-download-qr" class="w-full py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition">
@@ -1012,12 +1012,12 @@
                       </button>
                       <button type="button" id="btn-po-copy-qr-url" class="w-full py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition">
                         <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                        <span>Salin Link QR (untuk Simulator Midtrans)</span>
+                        <span>Salin Tautan Gambar QRIS</span>
                       </button>
                       <a href="https://simulator.sandbox.midtrans.com/v2/qris/index" target="_blank" rel="noopener"
                         class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 text-white font-bold text-[11px] inline-flex items-center justify-center gap-1.5 transition">
                         <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                        <span>Buka Simulator QRIS v2 Midtrans ↗</span>
+                        <span>Bayar / Konfirmasi QRIS Online ↗</span>
                       </a>
                       <button type="button" id="btn-po-check-midtrans" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition">
                         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -1110,7 +1110,7 @@
                     </div>
                   </div>
                   <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${order.trackingArrived ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200'}">
-                    ${order.trackingArrived ? '✓ Paket Tiba' : (order.trackingTimeline.simulation ? 'Simulasi Kurir Aktif' : 'Dalam Pengiriman')}
+                    ${order.trackingArrived ? '✓ Paket Tiba' : 'Dalam Pengiriman'}
                   </span>
                 </div>
 
@@ -1138,13 +1138,13 @@
 
                 ${order.status === 'Dalam Pengiriman' && !order.trackingArrived && order.trackingSimEnabled ? `
                   <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-[11px] text-sky-700 dark:text-sky-300 font-semibold">Mode Demo Kurir (otomatis maju tiap ±15 dtk):</span>
+                    <span class="text-[11px] text-sky-700 dark:text-sky-300 font-semibold">Pembaruan status pengiriman otomatis:</span>
                     <div class="flex flex-wrap gap-2">
                       <button type="button" data-sim-track="${order.id_pesanan}" data-sim-action="next" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">
-                        Majukan Tahap Kurir
+                        Perbarui Tahap Kirim
                       </button>
                       <button type="button" data-sim-track="${order.id_pesanan}" data-sim-action="deliver" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
-                        Simulasikan Paket Tiba
+                        Tandai Paket Tiba
                       </button>
                     </div>
                   </div>
@@ -1370,7 +1370,7 @@
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(qrLink).catch(() => {});
           }
-          showToast('Link QR disalin! Tempel di Simulator QRIS v2 Midtrans (/v2/qris/index).');
+          showToast('Tautan gambar QRIS berhasil disalin!');
         } catch (err) {
           showToast(err.message, 'warn');
         }
