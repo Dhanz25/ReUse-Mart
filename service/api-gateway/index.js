@@ -68,6 +68,7 @@ app.use(buildProxy('/api/favorites', SERVICES.productService, '/favorites'));
 app.use(buildProxy('/api/orders', SERVICES.orderService, '/orders'));
 app.use(buildProxy('/api/cart', SERVICES.orderService, '/cart'));
 app.use(buildProxy('/api/payment', SERVICES.orderService, '/payment'));
+app.use(buildProxy('/api/shipping', SERVICES.orderService, '/shipping'));
 app.use(buildProxy('/api/notifications', SERVICES.orderService, '/notifications'));
 
 app.use(express.json());
@@ -307,7 +308,7 @@ app.use('/assets', express.static(path.join(ROOT_DIR, 'assets')));
 app.use('/uploads', express.static(path.join(ROOT_DIR, 'public', 'uploads')));
 app.use('/public/uploads', express.static(path.join(ROOT_DIR, 'public', 'uploads')));
 
-const SAFE_ROOT_FILES = ['index.html', 'checkout.html', 'seller.html', 'profil.html', 'styles.css', 'seller.css'];
+const SAFE_ROOT_FILES = ['index.html', 'checkout.html', 'pesanan.html', 'seller.html', 'profil.html', 'styles.css', 'seller.css', 'favicon.ico'];
 app.get('/', (req, res) => {
   res.sendFile(path.join(ROOT_DIR, 'index.html'));
 });

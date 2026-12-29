@@ -142,8 +142,32 @@ app.post('/products/upload', (req, res, next) => {
   });
 });
 
+let productWeightReady = false;
+async function ensureProductWeightColumn() {
+  if (productWeightReady) return;
+  const [cols] = await db.query('SHOW COLUMNS FROM produk');
+  const colSet = new Set(cols.map((c) => c.Field));
+  if (!colSet.has('berat_gram')) {
+    await db.query('ALTER TABLE produk ADD COLUMN berat_gram INT(11) NOT NULL DEFAULT 500 AFTER hemat_co2');
+  }
+  try {
+    const [spCols] = await db.query('SHOW COLUMNS FROM profil_penjual');
+    const spColSet = new Set(spCols.map((c) => c.Field));
+    if (!spColSet.has('origin_destination_id')) {
+      await db.query('ALTER TABLE profil_penjual ADD COLUMN origin_destination_id INT(11) DEFAULT NULL AFTER deskripsi_toko');
+    }
+    if (!spColSet.has('origin_label')) {
+      await db.query('ALTER TABLE profil_penjual ADD COLUMN origin_label VARCHAR(180) DEFAULT NULL AFTER origin_destination_id');
+    }
+  } catch (err) {
+    if (err?.code !== 'ER_NO_SUCH_TABLE') throw err;
+  }
+  productWeightReady = true;
+}
+
 // GET /products - list produk with owner info and sold count
 app.get('/products', asyncHandler(async (req, res) => {
+  await ensureProductWeightColumn();
   const category = req.query.kategori ?? req.query.category ?? '';
   const status = req.query.status ?? '';
   const verified = req.query.terverifikasi ?? req.query.verified ?? '';
@@ -157,10 +181,8 @@ app.get('/products', asyncHandler(async (req, res) => {
       u.nama AS owner_name,
       u.email AS owner_email,
       pp.nama_toko AS seller_store_name,
-      pp.metode_pencairan AS seller_payout_method,
-      pp.provider_pencairan AS seller_payout_provider,
-      pp.nomor_rekening AS seller_payout_number,
-      pp.atas_nama AS seller_payout_holder,
+      pp.origin_destination_id AS seller_origin_id,
+      pp.origin_label AS seller_origin_label,
       COALESCE(s.sold_qty, 0) AS sold_qty
     FROM produk p
     LEFT JOIN pengguna u ON u.id_pengguna = p.id_pengguna
@@ -206,57 +228,8 @@ app.get('/products', asyncHandler(async (req, res) => {
   sql += ' ORDER BY p.id_produk DESC';
 
   const [rows] = await db.query(sql, params);
-  await attachSellerPayoutAccounts(rows);
   res.json({ status: 'success', data: rows });
 }));
-
-async function attachSellerPayoutAccounts(productRows) {
-  if (!productRows.length) return productRows;
-  const sellerIds = [...new Set(productRows.map((r) => r.id_pengguna).filter(Boolean))];
-  const accMap = new Map();
-
-  if (sellerIds.length) {
-    try {
-      const [accRows] = await db.query(
-        `SELECT id_rekening, id_pengguna, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, is_utama
-         FROM rekening_penjual
-         WHERE id_pengguna IN (?)
-         ORDER BY is_utama DESC, id_rekening ASC`,
-        [sellerIds]
-      );
-      for (const a of accRows) {
-        if (!accMap.has(a.id_pengguna)) accMap.set(a.id_pengguna, []);
-        accMap.get(a.id_pengguna).push({ ...a, is_utama: Number(a.is_utama) ? 1 : 0 });
-      }
-    } catch (err) {
-      if (err?.code !== 'ER_NO_SUCH_TABLE') throw err;
-    }
-  }
-
-  for (const row of productRows) {
-    let list = accMap.get(row.id_pengguna) || [];
-    if (!list.length && row.seller_payout_number && row.seller_payout_provider) {
-      list = [{
-        id_rekening: null,
-        id_pengguna: row.id_pengguna,
-        metode_pencairan: row.seller_payout_method || 'Bank',
-        provider_pencairan: row.seller_payout_provider,
-        nomor_rekening: row.seller_payout_number,
-        atas_nama: row.seller_payout_holder || row.nama_penjual || row.owner_name || '',
-        is_utama: 1
-      }];
-    }
-    row.seller_payout_accounts = list;
-    if (list.length) {
-      const primary = list.find((a) => a.is_utama === 1) || list[0];
-      row.seller_payout_method = primary.metode_pencairan;
-      row.seller_payout_provider = primary.provider_pencairan;
-      row.seller_payout_number = primary.nomor_rekening;
-      row.seller_payout_holder = primary.atas_nama;
-    }
-  }
-  return productRows;
-}
 
 // GET /products/qa/seller/:id_pengguna - daftar semua Q&A pada produk milik penjual
 app.get('/products/qa/seller/:id_pengguna', asyncHandler(async (req, res) => {
@@ -454,13 +427,12 @@ app.post('/products/:id/qa', asyncHandler(async (req, res) => {
 
 // GET /products/:id - single produk
 app.get('/products/:id', asyncHandler(async (req, res) => {
+  await ensureProductWeightColumn();
   const [rows] = await db.query(
     `SELECT p.*, u.nama AS owner_name, u.email AS owner_email,
             pp.nama_toko AS seller_store_name,
-            pp.metode_pencairan AS seller_payout_method,
-            pp.provider_pencairan AS seller_payout_provider,
-            pp.nomor_rekening AS seller_payout_number,
-            pp.atas_nama AS seller_payout_holder
+            pp.origin_destination_id AS seller_origin_id,
+            pp.origin_label AS seller_origin_label
      FROM produk p
      LEFT JOIN pengguna u ON u.id_pengguna = p.id_pengguna
      LEFT JOIN profil_penjual pp ON pp.id_pengguna = p.id_pengguna
@@ -470,12 +442,12 @@ app.get('/products/:id', asyncHandler(async (req, res) => {
   if (!rows.length) {
     return res.status(404).json({ status: 'error', message: 'Produk tidak ditemukan.' });
   }
-  await attachSellerPayoutAccounts(rows);
   res.json({ status: 'success', data: rows[0] });
 }));
 
 // POST /products - create produk
 app.post('/products', asyncHandler(async (req, res) => {
+  await ensureProductWeightColumn();
   const idPengguna = req.body.id_pengguna ?? req.body.id_user;
   const namaBarang = req.body.nama_barang ?? req.body.title;
   const kategori = req.body.kategori ?? req.body.category ?? 'Lainnya';
@@ -488,6 +460,8 @@ app.post('/products', asyncHandler(async (req, res) => {
   const terverifikasi = req.body.terverifikasi ?? req.body.verified ?? 0;
   const terjual = req.body.terjual ?? req.body.is_sold_out ?? 0;
   const hematCo2 = req.body.hemat_co2 ?? req.body.co2_saved ?? 6;
+  const beratGramRaw = req.body.berat_gram ?? req.body.weight_gram ?? 500;
+  const beratGram = Math.max(100, Math.min(100000, parseInt(beratGramRaw, 10) || 500));
   const gambar = req.body.gambar ?? req.body.image;
   const deskripsi = req.body.deskripsi ?? req.body.description ?? '';
 
@@ -543,8 +517,8 @@ app.post('/products', asyncHandler(async (req, res) => {
 
   const [result] = await db.query(
     `INSERT INTO produk
-      (id_pengguna, nama_barang, kategori, harga, harga_asli, kondisi_persen, kota, nama_penjual, tipe_jual, terverifikasi, terjual, hemat_co2, gambar, deskripsi)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id_pengguna, nama_barang, kategori, harga, harga_asli, kondisi_persen, kota, nama_penjual, tipe_jual, terverifikasi, terjual, hemat_co2, berat_gram, gambar, deskripsi)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       parseInt(idPengguna, 10),
       namaBarang.trim(),
@@ -558,6 +532,7 @@ app.post('/products', asyncHandler(async (req, res) => {
       resolvedVerified,
       Number(terjual) ? 1 : 0,
       parseInt(hematCo2, 10) || 0,
+      beratGram,
       resolvedImage,
       deskripsi.trim()
     ]
@@ -573,6 +548,7 @@ app.post('/products', asyncHandler(async (req, res) => {
 
 // PUT /products/:id - update produk
 app.put('/products/:id', asyncHandler(async (req, res) => {
+  await ensureProductWeightColumn();
   const [existingRows] = await db.query('SELECT * FROM produk WHERE id_produk = ?', [req.params.id]);
   if (!existingRows.length) {
     return res.status(404).json({ status: 'error', message: 'Produk tidak ditemukan.' });
@@ -591,6 +567,8 @@ app.put('/products/:id', asyncHandler(async (req, res) => {
   const terverifikasi = req.body.terverifikasi ?? req.body.verified ?? cur.terverifikasi;
   const terjual = req.body.terjual ?? req.body.is_sold_out ?? cur.terjual;
   const hematCo2 = req.body.hemat_co2 ?? req.body.co2_saved ?? cur.hemat_co2;
+  const beratGramRaw = req.body.berat_gram ?? req.body.weight_gram ?? cur.berat_gram ?? 500;
+  const beratGram = Math.max(100, Math.min(100000, parseInt(beratGramRaw, 10) || 500));
   const gambar = req.body.gambar ?? req.body.image ?? cur.gambar;
   const deskripsi = req.body.deskripsi ?? req.body.description ?? cur.deskripsi;
 
@@ -602,7 +580,7 @@ app.put('/products/:id', asyncHandler(async (req, res) => {
     `UPDATE produk
      SET id_pengguna = ?, nama_barang = ?, kategori = ?, harga = ?, harga_asli = ?, kondisi_persen = ?,
          kota = ?, nama_penjual = ?, tipe_jual = ?, terverifikasi = ?, terjual = ?, hemat_co2 = ?,
-         gambar = ?, deskripsi = ?
+         berat_gram = ?, gambar = ?, deskripsi = ?
      WHERE id_produk = ?`,
     [
       idPengguna ? parseInt(idPengguna, 10) : null,
@@ -617,6 +595,7 @@ app.put('/products/:id', asyncHandler(async (req, res) => {
       Number(terverifikasi) ? 1 : 0,
       Number(terjual) ? 1 : 0,
       parseInt(hematCo2, 10) || 0,
+      beratGram,
       (gambar || '').trim() || CATEGORY_IMAGES[kategori] || 'assets/prod_kursi.jpg',
       (deskripsi || '').trim(),
       req.params.id
@@ -713,6 +692,9 @@ app.post('/favorites/toggle', asyncHandler(async (req, res) => {
 attachErrorHandlers(app, 'product-service');
 
 function startServer(port = PORT) {
+  ensureProductWeightColumn().catch((err) => {
+    console.error('[product-service] Gagal inisialisasi kolom berat_gram:', err.message);
+  });
   ensureQATable().catch((err) => {
     console.error('[product-service] Gagal inisialisasi tabel tanya_jawab:', err.message);
   });

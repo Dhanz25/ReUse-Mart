@@ -8,7 +8,9 @@ const JWT_SECRET = process.env.JWT_SECRET || 'reuse_market_jwt_secret_2026';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 const app = createServiceApp('user-service');
 
+let sellerTableEnsured = false;
 async function ensureSellerProfileTable() {
+  if (sellerTableEnsured) return;
   await db.query(`
     CREATE TABLE IF NOT EXISTS profil_penjual (
       id_penjual INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -22,6 +24,8 @@ async function ensureSellerProfileTable() {
       nomor_rekening VARCHAR(50) NOT NULL,
       atas_nama VARCHAR(100) NOT NULL,
       deskripsi_toko TEXT DEFAULT NULL,
+      origin_destination_id INT(11) DEFAULT NULL,
+      origin_label VARCHAR(180) DEFAULT NULL,
       dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP(),
       diperbarui_pada DATETIME DEFAULT CURRENT_TIMESTAMP() ON UPDATE CURRENT_TIMESTAMP(),
       CONSTRAINT profil_penjual_ibfk_1
@@ -29,6 +33,33 @@ async function ensureSellerProfileTable() {
         ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
   `);
+
+  const [spCols] = await db.query('SHOW COLUMNS FROM profil_penjual');
+  const spColSet = new Set(spCols.map((c) => c.Field));
+  if (!spColSet.has('origin_destination_id')) {
+    await db.query('ALTER TABLE profil_penjual ADD COLUMN origin_destination_id INT(11) DEFAULT NULL AFTER deskripsi_toko');
+  }
+  if (!spColSet.has('origin_label')) {
+    await db.query('ALTER TABLE profil_penjual ADD COLUMN origin_label VARCHAR(180) DEFAULT NULL AFTER origin_destination_id');
+  }
+
+  const [uCols] = await db.query('SHOW COLUMNS FROM pengguna');
+  const uColSet = new Set(uCols.map((c) => c.Field));
+  if (!uColSet.has('latitude')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN latitude DECIMAL(10,7) DEFAULT NULL AFTER alamat');
+  }
+  if (!uColSet.has('longitude')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN longitude DECIMAL(10,7) DEFAULT NULL AFTER latitude');
+  }
+  if (!uColSet.has('lokasi_peta')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN lokasi_peta VARCHAR(255) DEFAULT NULL AFTER longitude');
+  }
+  if (!uColSet.has('destination_id')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN destination_id INT(11) DEFAULT NULL AFTER lokasi_peta');
+  }
+  if (!uColSet.has('destination_label')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN destination_label VARCHAR(180) DEFAULT NULL AFTER destination_id');
+  }
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS rekening_penjual (
@@ -46,6 +77,7 @@ async function ensureSellerProfileTable() {
         ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
   `);
+  sellerTableEnsured = true;
 }
 
 async function getSellerPayoutAccounts(idPengguna, fallbackProfile = null) {
@@ -86,7 +118,16 @@ function signUserToken(user) {
   return jwt.sign({ id_pengguna: user.id_pengguna, email: user.email }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 }
 
+function isValidGeoCoordPair(lat, lng) {
+  if (lat === null || lat === undefined || lng === null || lng === undefined) return false;
+  if (String(lat).trim() === '' || String(lng).trim() === '') return false;
+  const a = Number(lat);
+  const b = Number(lng);
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(Math.abs(a) < 0.0001 && Math.abs(b) < 0.0001);
+}
+
 function sanitizeUser(u) {
+  const validGeo = isValidGeoCoordPair(u.latitude, u.longitude);
   return {
     id_pengguna: u.id_pengguna,
     nama: u.nama,
@@ -95,6 +136,11 @@ function sanitizeUser(u) {
     no_hp: u.no_hp || '',
     kota: u.kota || '',
     alamat: u.alamat || '',
+    latitude: validGeo ? Number(u.latitude) : null,
+    longitude: validGeo ? Number(u.longitude) : null,
+    lokasi_peta: validGeo ? (u.lokasi_peta || '') : '',
+    destination_id: u.destination_id ? Number(u.destination_id) : null,
+    destination_label: u.destination_label || '',
     product_count: Number(u.product_count || 0),
     order_count: Number(u.order_count || 0)
   };
@@ -102,6 +148,7 @@ function sanitizeUser(u) {
 
 // POST /auth/register - register new user into db_reuse.pengguna
 app.post('/auth/register', asyncHandler(async (req, res) => {
+  await ensureSellerProfileTable();
   const nama = String(req.body.nama || req.body.name || '').trim();
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
@@ -142,6 +189,7 @@ app.post('/auth/register', asyncHandler(async (req, res) => {
 
 // POST /auth/login - authenticate against db_reuse.pengguna
 app.post('/auth/login', asyncHandler(async (req, res) => {
+  await ensureSellerProfileTable();
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
 
@@ -185,6 +233,7 @@ app.post('/auth/login', asyncHandler(async (req, res) => {
 
 // GET /auth/me - get latest user profile from JWT token
 app.get('/auth/me', asyncHandler(async (req, res) => {
+  await ensureSellerProfileTable();
   const header = req.headers.authorization || '';
   if (!header.startsWith('Bearer ')) {
     return res.status(401).json({ status: 'error', message: 'Token tidak ditemukan.' });
@@ -199,13 +248,12 @@ app.get('/auth/me', asyncHandler(async (req, res) => {
   const userId = payload.id_pengguna || payload.id_user;
   const [rows] = await db.query(
     `SELECT u.id_pengguna, u.nama, u.email, u.no_hp, u.kota, u.alamat,
-            COUNT(DISTINCT p.id_produk) AS product_count,
-            COUNT(DISTINCT o.id_pesanan) AS order_count
+            u.latitude, u.longitude, u.lokasi_peta, u.destination_id, u.destination_label,
+            (SELECT COUNT(*) FROM produk p WHERE p.id_pengguna = u.id_pengguna) AS product_count,
+            (SELECT COUNT(*) FROM pesanan o WHERE o.id_pengguna = u.id_pengguna) AS order_count
      FROM pengguna u
-     LEFT JOIN produk p ON p.id_pengguna = u.id_pengguna
-     LEFT JOIN pesanan o ON o.id_pengguna = u.id_pengguna
      WHERE u.id_pengguna = ?
-     GROUP BY u.id_pengguna, u.nama, u.email, u.no_hp, u.kota, u.alamat`,
+     LIMIT 1`,
     [userId]
   );
   if (!rows.length) {
@@ -251,21 +299,103 @@ app.get('/users', asyncHandler(async (req, res) => {
 
 // GET /users/:id - single pengguna detail
 app.get('/users/:id', asyncHandler(async (req, res) => {
+  await ensureSellerProfileTable();
   const [rows] = await db.query(
     `SELECT u.id_pengguna, u.nama, u.email, u.no_hp, u.kota, u.alamat,
-            COUNT(DISTINCT p.id_produk) AS product_count,
-            COUNT(DISTINCT o.id_pesanan) AS order_count
+            u.latitude, u.longitude, u.lokasi_peta, u.destination_id, u.destination_label,
+            (SELECT COUNT(*) FROM produk p WHERE p.id_pengguna = u.id_pengguna) AS product_count,
+            (SELECT COUNT(*) FROM pesanan o WHERE o.id_pengguna = u.id_pengguna) AS order_count
      FROM pengguna u
-     LEFT JOIN produk p ON p.id_pengguna = u.id_pengguna
-     LEFT JOIN pesanan o ON o.id_pengguna = u.id_pengguna
      WHERE u.id_pengguna = ?
-     GROUP BY u.id_pengguna, u.nama, u.email, u.no_hp, u.kota, u.alamat`,
+     LIMIT 1`,
     [req.params.id]
   );
   if (!rows.length) {
     return res.status(404).json({ status: 'error', message: 'Pengguna tidak ditemukan.' });
   }
-  res.json({ status: 'success', data: rows[0] });
+  res.json({ status: 'success', data: sanitizeUser(rows[0]) });
+}));
+
+// PUT /users/:id/shipping-address - save buyer's default shipping location & coordinates for future checkouts
+app.put('/users/:id/shipping-address', asyncHandler(async (req, res) => {
+  await ensureSellerProfileTable();
+  const idPengguna = parseInt(req.params.id, 10);
+  if (!idPengguna) {
+    return res.status(400).json({ status: 'error', message: 'id_pengguna tidak valid.' });
+  }
+
+  const header = req.headers.authorization || '';
+  if (header.startsWith('Bearer ')) {
+    try {
+      const payload = jwt.verify(header.slice(7), JWT_SECRET);
+      const tokenId = Number(payload.id_pengguna || payload.id_user || 0);
+      if (tokenId && tokenId !== idPengguna) {
+        return res.status(403).json({ status: 'error', message: 'Anda tidak berhak mengubah alamat akun lain.' });
+      }
+    } catch {}
+  }
+
+  const [existing] = await db.query('SELECT id_pengguna, no_hp, kota, alamat, latitude, longitude, lokasi_peta, destination_id, destination_label FROM pengguna WHERE id_pengguna = ?', [idPengguna]);
+  if (!existing.length) {
+    return res.status(404).json({ status: 'error', message: 'Pengguna tidak ditemukan.' });
+  }
+
+  const cur = existing[0];
+  const noHp = req.body.no_hp !== undefined ? String(req.body.no_hp || '').trim() : (cur.no_hp || '');
+  const kota = req.body.kota !== undefined ? String(req.body.kota || '').trim() : (cur.kota || '');
+  const alamat = req.body.alamat !== undefined ? String(req.body.alamat || '').trim() : (cur.alamat || '');
+
+  let latitude = cur.latitude != null ? Number(cur.latitude) : null;
+  let longitude = cur.longitude != null ? Number(cur.longitude) : null;
+  let lokasiPeta = cur.lokasi_peta || null;
+  if (req.body.latitude !== undefined || req.body.longitude !== undefined) {
+    if (isValidGeoCoordPair(req.body.latitude, req.body.longitude)) {
+      latitude = Number(Number(req.body.latitude).toFixed(7));
+      longitude = Number(Number(req.body.longitude).toFixed(7));
+      lokasiPeta = String(req.body.lokasi_peta || '').trim().slice(0, 255) || `${latitude}, ${longitude}`;
+    } else {
+      latitude = null;
+      longitude = null;
+      lokasiPeta = null;
+    }
+  }
+
+  let destinationId = cur.destination_id ? Number(cur.destination_id) : null;
+  let destinationLabel = cur.destination_label || null;
+  if (req.body.destination_id !== undefined) {
+    const dId = parseInt(req.body.destination_id, 10);
+    if (dId > 0) {
+      destinationId = dId;
+      destinationLabel = String(req.body.destination_label || '').trim().slice(0, 180) || null;
+    } else {
+      destinationId = null;
+      destinationLabel = null;
+    }
+  }
+
+  await db.query(
+    `UPDATE pengguna
+     SET no_hp = ?, kota = ?, alamat = ?, latitude = ?, longitude = ?, lokasi_peta = ?, destination_id = ?, destination_label = ?
+     WHERE id_pengguna = ?`,
+    [noHp, kota || 'Purwokerto', alamat, latitude, longitude, lokasiPeta, destinationId, destinationLabel, idPengguna]
+  );
+
+  const [updatedRows] = await db.query(
+    `SELECT u.id_pengguna, u.nama, u.email, u.no_hp, u.kota, u.alamat,
+            u.latitude, u.longitude, u.lokasi_peta, u.destination_id, u.destination_label,
+            (SELECT COUNT(*) FROM produk p WHERE p.id_pengguna = u.id_pengguna) AS product_count,
+            (SELECT COUNT(*) FROM pesanan o WHERE o.id_pengguna = u.id_pengguna) AS order_count
+     FROM pengguna u
+     WHERE u.id_pengguna = ?
+     LIMIT 1`,
+    [idPengguna]
+  );
+
+  res.json({
+    status: 'success',
+    message: 'Alamat & lokasi pengiriman utama berhasil disimpan.',
+    data: sanitizeUser(updatedRows[0])
+  });
 }));
 
 // POST /users - create new pengguna
@@ -533,6 +663,8 @@ app.put('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
   const alamatToko = String(req.body.alamat_toko || '').trim();
   const noHpToko = String(req.body.no_hp_toko || '').trim();
   const deskripsiToko = String(req.body.deskripsi_toko || '').trim();
+  const originDestinationId = parseInt(req.body.origin_destination_id, 10) || null;
+  const originLabel = String(req.body.origin_label || '').trim().slice(0, 180) || null;
 
   if (namaToko.length < 2) {
     return res.status(400).json({ status: 'error', message: 'Nama toko minimal 2 karakter.' });
@@ -631,8 +763,8 @@ app.put('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
 
     await conn.query(
       `INSERT INTO profil_penjual
-        (id_pengguna, nama_toko, kota_toko, alamat_toko, no_hp_toko, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, deskripsi_toko)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id_pengguna, nama_toko, kota_toko, alamat_toko, no_hp_toko, metode_pencairan, provider_pencairan, nomor_rekening, atas_nama, deskripsi_toko, origin_destination_id, origin_label)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
         nama_toko = VALUES(nama_toko),
         kota_toko = VALUES(kota_toko),
@@ -642,7 +774,9 @@ app.put('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
         provider_pencairan = VALUES(provider_pencairan),
         nomor_rekening = VALUES(nomor_rekening),
         atas_nama = VALUES(atas_nama),
-        deskripsi_toko = VALUES(deskripsi_toko)`,
+        deskripsi_toko = VALUES(deskripsi_toko),
+        origin_destination_id = VALUES(origin_destination_id),
+        origin_label = VALUES(origin_label)`,
       [
         idPengguna,
         namaToko,
@@ -653,7 +787,9 @@ app.put('/sellers/profile/:id_pengguna', asyncHandler(async (req, res) => {
         primaryAccount.provider_pencairan,
         primaryAccount.nomor_rekening,
         primaryAccount.atas_nama,
-        deskripsiToko
+        deskripsiToko,
+        originDestinationId,
+        originLabel
       ]
     );
 

@@ -6,6 +6,14 @@ const axios = require('axios');
 const db = require('../shared/db');
 const { createServiceApp, attachErrorHandlers, asyncHandler } = require('../shared/http');
 const { getSettings } = require('../shared/settings');
+const {
+  ensureShippingSchema,
+  getQuotaStatus,
+  searchDomesticDestinations,
+  calculateDomesticShippingCost,
+  reverseGeocodeCoordinates,
+  searchMapLocations
+} = require('../shared/shipping');
 
 const PORT = parseInt(process.env.ORDER_SERVICE_PORT, 10) || 3003;
 const JWT_SECRET = process.env.JWT_SECRET || 'reuse_market_jwt_secret_2026';
@@ -65,6 +73,15 @@ async function ensureOrderPaymentColumns() {
   if (!colSet.has('kota_pembeli')) {
     await db.query('ALTER TABLE pesanan ADD COLUMN kota_pembeli VARCHAR(50) DEFAULT NULL AFTER alamat');
   }
+  if (!colSet.has('latitude')) {
+    await db.query('ALTER TABLE pesanan ADD COLUMN latitude DECIMAL(10,7) DEFAULT NULL AFTER kota_pembeli');
+  }
+  if (!colSet.has('longitude')) {
+    await db.query('ALTER TABLE pesanan ADD COLUMN longitude DECIMAL(10,7) DEFAULT NULL AFTER latitude');
+  }
+  if (!colSet.has('lokasi_peta')) {
+    await db.query('ALTER TABLE pesanan ADD COLUMN lokasi_peta VARCHAR(255) DEFAULT NULL AFTER longitude');
+  }
   if (!colSet.has('approval_code')) {
     await db.query('ALTER TABLE pesanan ADD COLUMN approval_code VARCHAR(40) DEFAULT NULL AFTER kota_pembeli');
   }
@@ -122,6 +139,31 @@ async function ensureOrderPaymentColumns() {
   if (!colSet.has('iris_error')) {
     await db.query('ALTER TABLE pesanan ADD COLUMN iris_error TEXT DEFAULT NULL AFTER iris_status');
   }
+  if (!colSet.has('tracking_logs')) {
+    await db.query('ALTER TABLE pesanan ADD COLUMN tracking_logs LONGTEXT DEFAULT NULL AFTER no_resi');
+  }
+  if (!colSet.has('auto_confirm_at')) {
+    await db.query('ALTER TABLE pesanan ADD COLUMN auto_confirm_at DATETIME DEFAULT NULL AFTER tracking_logs');
+  }
+  const [uCols] = await db.query('SHOW COLUMNS FROM pengguna');
+  const uColSet = new Set(uCols.map((c) => c.Field));
+  if (!uColSet.has('latitude')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN latitude DECIMAL(10,7) DEFAULT NULL AFTER alamat');
+  }
+  if (!uColSet.has('longitude')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN longitude DECIMAL(10,7) DEFAULT NULL AFTER latitude');
+  }
+  if (!uColSet.has('lokasi_peta')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN lokasi_peta VARCHAR(255) DEFAULT NULL AFTER longitude');
+  }
+  if (!uColSet.has('destination_id')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN destination_id INT(11) DEFAULT NULL AFTER lokasi_peta');
+  }
+  if (!uColSet.has('destination_label')) {
+    await db.query('ALTER TABLE pengguna ADD COLUMN destination_label VARCHAR(180) DEFAULT NULL AFTER destination_id');
+  }
+  await db.query('UPDATE pesanan SET latitude = NULL, longitude = NULL, lokasi_peta = NULL WHERE ABS(COALESCE(latitude, 0)) < 0.0001 AND ABS(COALESCE(longitude, 0)) < 0.0001 AND (latitude IS NOT NULL OR longitude IS NOT NULL)').catch(() => {});
+  await db.query('UPDATE pengguna SET latitude = NULL, longitude = NULL, lokasi_peta = NULL WHERE ABS(COALESCE(latitude, 0)) < 0.0001 AND ABS(COALESCE(longitude, 0)) < 0.0001 AND (latitude IS NOT NULL OR longitude IS NOT NULL)').catch(() => {});
   await db.query(`
     CREATE TABLE IF NOT EXISTS notifikasi (
       id_notifikasi INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -137,6 +179,48 @@ async function ensureOrderPaymentColumns() {
         ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
   `);
+
+  // Ensure existing unpaid non-COD orders have a payment deadline and don't prematurely lock stock as sold out
+  await db.query(`
+    UPDATE pesanan
+    SET qris_expires_at = CASE
+      WHEN LOWER(COALESCE(metode_pembayaran, '')) LIKE '%midtrans%' OR LOWER(COALESCE(metode_pembayaran, '')) LIKE '%qris%'
+      THEN DATE_ADD(tanggal_pesan, INTERVAL 15 MINUTE)
+      ELSE DATE_ADD(tanggal_pesan, INTERVAL 24 HOUR)
+    END
+    WHERE status_pesanan = 'Menunggu Pembayaran'
+      AND COALESCE(status_pembayaran, 'Belum Bayar') = 'Belum Bayar'
+      AND qris_expires_at IS NULL
+      AND UPPER(COALESCE(metode_pembayaran, '')) NOT LIKE '%COD%'
+  `).catch(() => {});
+
+  await db.query(`
+    UPDATE produk p
+    SET p.terjual = 0
+    WHERE p.terjual = 1
+      AND EXISTS (SELECT 1 FROM detail_pesanan dp_any WHERE dp_any.id_produk = p.id_produk)
+      AND NOT EXISTS (
+        SELECT 1
+        FROM detail_pesanan dp_act
+        JOIN pesanan o_act ON o_act.id_pesanan = dp_act.id_pesanan
+        WHERE dp_act.id_produk = p.id_produk
+          AND o_act.status_pesanan != 'Dibatalkan'
+          AND COALESCE(o_act.status_pembayaran, '') != 'Kedaluwarsa'
+          AND (
+            o_act.status_pembayaran IN ('Menunggu Validasi', 'Tervalidasi', 'COD')
+            OR UPPER(COALESCE(o_act.metode_pembayaran, '')) LIKE '%COD%'
+          )
+      )
+  `).catch(() => {});
+
+  await db.query(`
+    UPDATE pesanan
+    SET auto_confirm_at = DATE_ADD(NOW(), INTERVAL ? SECOND)
+    WHERE status_pesanan = 'Dalam Pengiriman'
+      AND auto_confirm_at IS NULL
+      AND tracking_logs LIKE '%"arrived":true%'
+  `, [getOrderAutoCompleteSeconds()]).catch(() => {});
+
   paymentColumnsEnsured = true;
 }
 
@@ -199,6 +283,304 @@ function isGatewayPaymentMethod(method) {
   return lower.includes('midtrans') || lower.includes('qris');
 }
 
+function isShippingSimulationEnabled() {
+  return process.env.SHIPPING_SIMULATION !== 'false';
+}
+
+function getShippingSimStageSeconds() {
+  return Math.max(5, parseInt(process.env.SHIPPING_SIM_STAGE_SECONDS, 10) || 15);
+}
+
+function getOrderAutoCompleteSeconds() {
+  const envVal = parseInt(process.env.ORDER_AUTO_COMPLETE_SECONDS, 10);
+  if (Number.isFinite(envVal) && envVal > 0) return envVal;
+  return isShippingSimulationEnabled() ? 120 : 172800;
+}
+
+function formatWibTimeLabel(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  }) + ' WIB';
+}
+
+function parseTrackingLogs(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildCourierWaybillCode(courierName) {
+  const raw = String(courierName || 'REUSE').toUpperCase();
+  let prefix = 'RSE';
+  if (raw.includes('JNE')) prefix = 'JNE';
+  else if (raw.includes('SICEPAT')) prefix = 'SCP';
+  else if (raw.includes('J&T') || raw.includes('JNT')) prefix = 'JNT';
+  else if (raw.includes('POS')) prefix = 'POS';
+  else if (raw.includes('ANTERAJA')) prefix = 'ANT';
+  else if (raw.includes('GOSEND') || raw.includes('GRAB')) prefix = 'INST';
+  const rand = Math.floor(100000 + Math.random() * 900000);
+  const stamp = Date.now().toString().slice(-4);
+  return `${prefix}-SIM-${stamp}${rand}`;
+}
+
+function buildLogisticsTimeline({ courier, waybill, originCity, destinationCity, initialStage = 0, simulation = true }) {
+  const curName = String(courier || 'Kurir ReUse').trim();
+  const resi = String(waybill || '-').trim();
+  const orig = String(originCity || 'Kota Penjual').trim();
+  const dest = String(destinationCity || 'Kota Pembeli').trim();
+  const nowIso = new Date().toISOString();
+  const nowLabel = formatWibTimeLabel(nowIso);
+  const clampedStage = Math.max(0, Math.min(4, Number(initialStage) || 0));
+
+  const defs = [
+    {
+      stage: 0,
+      title: 'Menunggu Penjemputan Kurir',
+      desc: `Resi ${resi} diterbitkan. Permintaan pick-up dikirim ke ${curName} (${orig}).`,
+      location: orig
+    },
+    {
+      stage: 1,
+      title: 'Paket Dijemput Kurir',
+      desc: `Kurir ${curName} telah mengambil paket dari penjual di ${orig}.`,
+      location: `Agen ${orig}`
+    },
+    {
+      stage: 2,
+      title: 'Dalam Perjalanan (Sortir Hub)',
+      desc: `Paket diproses di Hub Sortir ${orig} menuju rute ${dest}.`,
+      location: `Transit Hub ${orig} → ${dest}`
+    },
+    {
+      stage: 3,
+      title: 'Kurir Mengantar ke Alamat',
+      desc: `Paket tiba di Hub ${dest} dan sedang dibawa kurir menuju alamat penerima.`,
+      location: dest
+    },
+    {
+      stage: 4,
+      title: 'Paket Tiba di Tujuan',
+      desc: `Paket (${resi}) telah sampai di lokasi penerima (${dest}). Silakan klik Konfirmasi Pesanan Diterima.`,
+      location: dest
+    }
+  ];
+
+  const steps = defs.map((d) => ({
+    ...d,
+    done: d.stage <= clampedStage,
+    time: d.stage <= clampedStage ? nowLabel : null
+  }));
+
+  return {
+    simulation: Boolean(simulation),
+    courier: curName,
+    waybill: resi,
+    origin_city: orig,
+    destination_city: dest,
+    current_stage: clampedStage,
+    arrived: clampedStage >= 4,
+    last_advanced_at: nowIso,
+    steps
+  };
+}
+
+async function resolveOrderRouteCities(order) {
+  const [itemRows] = await db.query(
+    `SELECT COALESCE(NULLIF(TRIM(pp.kota_toko), ''), NULLIF(TRIM(p.kota), ''), 'Purwokerto') AS origin_city
+     FROM detail_pesanan dp
+     LEFT JOIN produk p ON p.id_produk = dp.id_produk
+     LEFT JOIN profil_penjual pp ON pp.id_pengguna = p.id_pengguna
+     WHERE dp.id_pesanan = ?
+     LIMIT 1`,
+    [order.id_pesanan]
+  );
+  const originCity = itemRows[0]?.origin_city || 'Purwokerto';
+  const destinationCity = String(order.kota_pembeli || '').trim() || 'Kota Tujuan';
+  return { originCity, destinationCity };
+}
+
+async function advanceOrderTrackingTimeline(order, mode = 'next') {
+  let tl = parseTrackingLogs(order.tracking_logs);
+  const { originCity, destinationCity } = await resolveOrderRouteCities(order);
+  const courier = order.kurir || tl?.courier || 'Kurir Ekspedisi';
+  const waybill = order.no_resi || tl?.waybill || buildCourierWaybillCode(courier);
+
+  if (!tl || !Array.isArray(tl.steps)) {
+    tl = buildLogisticsTimeline({
+      courier,
+      waybill,
+      originCity,
+      destinationCity,
+      initialStage: 0,
+      simulation: isShippingSimulationEnabled()
+    });
+  }
+
+  const prevStage = Number(tl.current_stage || 0);
+  const nextStage = mode === 'deliver' ? 4 : Math.min(4, prevStage + 1);
+  const nowIso = new Date().toISOString();
+  const nowLabel = formatWibTimeLabel(nowIso);
+
+  const autoSec = getOrderAutoCompleteSeconds();
+  tl.current_stage = nextStage;
+  tl.arrived = nextStage >= 4;
+  if (tl.arrived) {
+    tl.arrived_at = tl.arrived_at || nowIso;
+  }
+  tl.last_advanced_at = nowIso;
+  tl.steps = tl.steps.map((s) => {
+    if (s.stage <= nextStage) {
+      return { ...s, done: true, time: s.time || nowLabel };
+    }
+    return s;
+  });
+
+  if (tl.arrived) {
+    await db.query(
+      'UPDATE pesanan SET no_resi = COALESCE(no_resi, ?), kurir = COALESCE(kurir, ?), tracking_logs = ?, auto_confirm_at = COALESCE(auto_confirm_at, DATE_ADD(NOW(), INTERVAL ? SECOND)) WHERE id_pesanan = ?',
+      [waybill, courier, JSON.stringify(tl), autoSec, order.id_pesanan]
+    );
+  } else {
+    await db.query(
+      'UPDATE pesanan SET no_resi = COALESCE(no_resi, ?), kurir = COALESCE(kurir, ?), tracking_logs = ? WHERE id_pesanan = ?',
+      [waybill, courier, JSON.stringify(tl), order.id_pesanan]
+    );
+  }
+
+  if (prevStage < 4 && nextStage >= 4) {
+    const deadlineText = autoSec >= 3600
+      ? `${Math.round(autoSec / 3600)} jam`
+      : `${Math.max(1, Math.round(autoSec / 60))} menit`;
+    await createDbNotification(
+      order.id_pengguna,
+      `Paket ${order.kode_pesanan} Telah Tiba!`,
+      `Kurir ${courier} (${waybill}) melaporkan paket telah tiba di ${tl.destination_city}. Cek paketmu lalu klik Pesanan Diterima (otomatis selesai dalam ${deadlineText}).`,
+      'package'
+    );
+  }
+
+  return tl;
+}
+
+async function autoCompleteArrivedOrders(targetOrderIdentifier = null) {
+  await ensureOrderPaymentColumns();
+  let sql = `
+    SELECT * FROM pesanan
+    WHERE status_pesanan = 'Dalam Pengiriman'
+      AND auto_confirm_at IS NOT NULL
+      AND auto_confirm_at <= NOW()
+  `;
+  const params = [];
+  if (targetOrderIdentifier !== null && targetOrderIdentifier !== undefined && String(targetOrderIdentifier).trim() !== '') {
+    sql += ' AND (id_pesanan = ? OR kode_pesanan = ?)';
+    params.push(targetOrderIdentifier, String(targetOrderIdentifier));
+  }
+  const [dueRows] = await db.query(sql, params);
+  if (!dueRows.length) return [];
+
+  const completedIds = [];
+  for (const ord of dueRows) {
+    const isCod = isCodPaymentMethod(ord.metode_pembayaran);
+    const isPaid = isCod || ord.status_pembayaran === 'Tervalidasi';
+    if (!isPaid) continue;
+
+    const nextPayoutStatus = isCod
+      ? 'COD'
+      : (ord.status_pencairan === 'Sudah Dicairkan' ? 'Sudah Dicairkan' : 'Siap Dicairkan');
+
+    let nextTrackingLogs = ord.tracking_logs || null;
+    const existingTl = parseTrackingLogs(ord.tracking_logs);
+    if (existingTl && Array.isArray(existingTl.steps)) {
+      const nowIso = new Date().toISOString();
+      const nowLabel = formatWibTimeLabel(nowIso);
+      existingTl.current_stage = 4;
+      existingTl.arrived = true;
+      existingTl.arrived_at = existingTl.arrived_at || nowIso;
+      existingTl.last_advanced_at = nowIso;
+      existingTl.steps = existingTl.steps.map((s) => ({ ...s, done: true, time: s.time || nowLabel }));
+      nextTrackingLogs = JSON.stringify(existingTl);
+    }
+
+    const [upd] = await db.query(
+      `UPDATE pesanan
+       SET status_pesanan = 'Selesai',
+           status_pencairan = ?,
+           tracking_logs = COALESCE(?, tracking_logs)
+       WHERE id_pesanan = ? AND status_pesanan = 'Dalam Pengiriman'`,
+      [nextPayoutStatus, nextTrackingLogs, ord.id_pesanan]
+    );
+    if (!upd.affectedRows) continue;
+
+    completedIds.push(ord.id_pesanan);
+
+    const [hRows] = await db.query(
+      'SELECT o.*, u.nama AS user_name, u.email AS user_email FROM pesanan o LEFT JOIN pengguna u ON u.id_pengguna = o.id_pengguna WHERE o.id_pesanan = ?',
+      [ord.id_pesanan]
+    );
+    const [hydrated] = await hydrateOrders(hRows);
+
+    let irisResult = null;
+    if (!isCod && isGatewayPaymentMethod(ord.metode_pembayaran)) {
+      irisResult = await executeIrisDisbursementForOrder(ord.id_pesanan).catch((e) => ({ ok: false, error: e.message }));
+    }
+
+    await createDbNotification(
+      ord.id_pengguna,
+      `Pesanan ${ord.kode_pesanan} Selesai Otomatis`,
+      `Batas waktu konfirmasi pembeli berakhir, sehingga pesanan ${ord.kode_pesanan} diselesaikan otomatis dan dana diteruskan ke penjual.`,
+      'check-circle'
+    );
+
+    if (!isCod && (!irisResult || (!irisResult.ok && irisResult.status_pencairan !== 'Sudah Dicairkan'))) {
+      const sellerIds = [...new Set((hydrated?.seller_payouts || []).map((s) => s.id_pengguna).filter(Boolean))];
+      for (const sId of sellerIds) {
+        if (Number(sId) !== Number(ord.id_pengguna)) {
+          await createDbNotification(
+            sId,
+            `Pesanan ${ord.kode_pesanan} Selesai Otomatis`,
+            `Batas waktu konfirmasi pembeli berakhir. Dana bersih Rp${Number(hydrated?.dana_bersih_seller || 0).toLocaleString('id-ID')} siap dicairkan ke rekening pencairanmu.`,
+            'wallet'
+          );
+        }
+      }
+    }
+  }
+  return completedIds;
+}
+
+async function autoAdvanceSimulatedShipments() {
+  if (!isShippingSimulationEnabled()) return [];
+  await ensureOrderPaymentColumns();
+  const stageMs = getShippingSimStageSeconds() * 1000;
+  const [rows] = await db.query(
+    `SELECT * FROM pesanan
+     WHERE status_pesanan = 'Dalam Pengiriman'
+       AND tracking_logs IS NOT NULL`
+  );
+  const advancedIds = [];
+  const nowMs = Date.now();
+  for (const ord of rows) {
+    const tl = parseTrackingLogs(ord.tracking_logs);
+    if (!tl || !tl.simulation || tl.arrived || Number(tl.current_stage) >= 4) continue;
+    const lastMs = tl.last_advanced_at ? new Date(tl.last_advanced_at).getTime() : 0;
+    if (!lastMs || nowMs - lastMs >= stageMs) {
+      await advanceOrderTrackingTimeline(ord, 'next');
+      advancedIds.push(ord.id_pesanan);
+    }
+  }
+  return advancedIds;
+}
+
 async function expireUnpaidOrders(targetOrderIdentifier = null, graceSeconds = 0) {
   await ensureOrderPaymentColumns();
   const safeGrace = Math.max(0, Math.min(30, parseInt(graceSeconds, 10) || 0));
@@ -211,7 +593,7 @@ async function expireUnpaidOrders(targetOrderIdentifier = null, graceSeconds = 0
         CASE
           WHEN LOWER(metode_pembayaran) LIKE '%midtrans%' OR LOWER(metode_pembayaran) LIKE '%qris%'
           THEN DATE_ADD(tanggal_pesan, INTERVAL 15 MINUTE)
-          ELSE NULL
+          ELSE DATE_ADD(tanggal_pesan, INTERVAL 24 HOUR)
         END
       ) <= DATE_ADD(NOW(), INTERVAL ? SECOND)
   `;
@@ -248,8 +630,8 @@ async function expireUnpaidOrders(targetOrderIdentifier = null, graceSeconds = 0
            AND o.status_pesanan != 'Dibatalkan'
            AND COALESCE(o.status_pembayaran, '') != 'Kedaluwarsa'
            AND NOT (
-             (LOWER(o.metode_pembayaran) LIKE '%midtrans%' OR LOWER(o.metode_pembayaran) LIKE '%qris%')
-             AND o.status_pembayaran != 'Tervalidasi'
+             COALESCE(o.status_pembayaran, 'Belum Bayar') IN ('Belum Bayar', 'Ditolak')
+             AND UPPER(COALESCE(o.metode_pembayaran, '')) NOT LIKE '%COD%'
            )`,
         [it.id_produk, ord.id_pesanan]
       );
@@ -261,7 +643,7 @@ async function expireUnpaidOrders(targetOrderIdentifier = null, graceSeconds = 0
     await createDbNotification(
       ord.id_pengguna,
       `Pesanan ${ord.kode_pesanan} Otomatis Dibatalkan`,
-      `Batas waktu pembayaran QRIS untuk ${ord.kode_pesanan} telah habis. Pesanan otomatis dibatalkan dan barang kembali tersedia.`,
+      `Batas waktu pembayaran untuk ${ord.kode_pesanan} telah habis. Pesanan otomatis dibatalkan dan barang tetap tersedia.`,
       'clock'
     );
   }
@@ -290,6 +672,7 @@ async function hydrateOrders(orderRows) {
             p.nama_penjual,
             p.kategori,
             p.gambar,
+            COALESCE(p.berat_gram, 500) AS berat_gram,
             pp.nama_toko AS seller_store_name,
             pp.metode_pencairan AS seller_payout_method,
             pp.provider_pencairan AS seller_payout_provider,
@@ -385,8 +768,16 @@ async function hydrateOrders(orderRows) {
     if (order.status_pesanan === 'Dibatalkan') statusPencairan = 'Dibatalkan';
     else if (isCod) statusPencairan = 'COD';
 
+    const timelineObj = parseTrackingLogs(order.tracking_logs);
+    const hasCoords = order.latitude !== null && order.latitude !== undefined &&
+      order.longitude !== null && order.longitude !== undefined &&
+      !(Math.abs(Number(order.latitude)) < 0.0001 && Math.abs(Number(order.longitude)) < 0.0001);
+
     return {
       ...order,
+      latitude: hasCoords ? Number(order.latitude) : null,
+      longitude: hasCoords ? Number(order.longitude) : null,
+      lokasi_peta: hasCoords ? (order.lokasi_peta || null) : null,
       status_pembayaran: order.status_pembayaran || fallbackPayStatus,
       subtotal_barang: subtotalBarang,
       ongkos_kirim: ongkosKirim,
@@ -396,6 +787,12 @@ async function hydrateOrders(orderRows) {
       dana_bersih_seller: danaBersihSeller,
       pendapatan_admin: pendapatanAdmin,
       status_pencairan: statusPencairan,
+      tracking_timeline: timelineObj,
+      tracking_stage: timelineObj ? Number(timelineObj.current_stage ?? 0) : -1,
+      tracking_arrived: Boolean(timelineObj && (timelineObj.arrived || Number(timelineObj.current_stage) >= 4)),
+      tracking_sim_enabled: isShippingSimulationEnabled(),
+      auto_confirm_at: order.auto_confirm_at || null,
+      auto_confirm_seconds: getOrderAutoCompleteSeconds(),
       items,
       seller_payouts: [...payoutMap.values()],
       total_qty: totalQty || 1,
@@ -409,6 +806,8 @@ async function hydrateOrders(orderRows) {
 app.get('/orders', asyncHandler(async (req, res) => {
   await ensureOrderPaymentColumns();
   await expireUnpaidOrders();
+  await autoAdvanceSimulatedShipments();
+  await autoCompleteArrivedOrders();
   const status = req.query.status_pesanan ?? req.query.status ?? '';
   const paymentStatus = req.query.status_pembayaran ?? '';
   const search = req.query.search ?? '';
@@ -468,6 +867,8 @@ app.get('/orders', asyncHandler(async (req, res) => {
 app.get('/orders/:id', asyncHandler(async (req, res) => {
   await ensureOrderPaymentColumns();
   await expireUnpaidOrders(req.params.id);
+  await autoAdvanceSimulatedShipments();
+  await autoCompleteArrivedOrders(req.params.id);
   const [rows] = await db.query(
     `SELECT o.*, u.nama AS user_name, u.email AS user_email
      FROM pesanan o
@@ -491,7 +892,19 @@ app.post('/orders', asyncHandler(async (req, res) => {
   const noHp = req.body.no_hp ?? req.body.phone ?? '';
   const alamat = req.body.alamat ?? req.body.address ?? '';
   const kotaPembeli = String(req.body.kota_pembeli ?? req.body.buyer_city ?? '').trim();
+  const latNum = req.body.latitude !== undefined && req.body.latitude !== null && String(req.body.latitude).trim() !== '' ? Number(req.body.latitude) : NaN;
+  const lngNum = req.body.longitude !== undefined && req.body.longitude !== null && String(req.body.longitude).trim() !== '' ? Number(req.body.longitude) : NaN;
+  const validCoords = Number.isFinite(latNum) && Number.isFinite(lngNum) && Math.abs(latNum) <= 90 && Math.abs(lngNum) <= 180 && !(Math.abs(latNum) < 0.0001 && Math.abs(lngNum) < 0.0001);
+  const latitude = validCoords ? Number(latNum.toFixed(7)) : null;
+  const longitude = validCoords ? Number(lngNum.toFixed(7)) : null;
+  const lokasiPeta = (latitude !== null && longitude !== null)
+    ? (String(req.body.lokasi_peta ?? req.body.map_label ?? '').trim().slice(0, 255) || `${latitude}, ${longitude}`)
+    : null;
+  const destinationIdRaw = parseInt(req.body.destination_id, 10);
+  const destinationId = destinationIdRaw > 0 ? destinationIdRaw : null;
+  const destinationLabel = destinationId ? String(req.body.destination_label || '').trim().slice(0, 180) || null : null;
   const opsiPengiriman = req.body.opsi_pengiriman ?? req.body.shipping_label ?? 'Kurir ReUse Reguler';
+  const kurirPilihan = String(req.body.kurir ?? req.body.courier_name ?? '').trim().slice(0, 60) || null;
   const metodePembayaran = req.body.metode_pembayaran ?? req.body.payment_method ?? 'Transfer Bank';
   const kodeVoucher = req.body.kode_voucher ?? req.body.voucher_code ?? '';
   const totalHargaRaw = req.body.total_harga ?? req.body.total_price;
@@ -564,8 +977,8 @@ app.post('/orders', asyncHandler(async (req, res) => {
     const resolvedBuyerCity = kotaPembeli || (uRows[0].kota || '').trim() || null;
     const [ordRes] = await conn.query(
       `INSERT INTO pesanan
-        (kode_pesanan, id_pengguna, nama_penerima, no_hp, alamat, kota_pembeli, opsi_pengiriman, metode_pembayaran, kode_voucher, total_harga, subtotal_barang, ongkos_kirim, biaya_layanan, komisi_persen, komisi_platform, dana_bersih_seller, status_pencairan, status_pesanan, status_pembayaran, qris_expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${expiresSqlExpr})`,
+        (kode_pesanan, id_pengguna, nama_penerima, no_hp, alamat, kota_pembeli, latitude, longitude, lokasi_peta, opsi_pengiriman, kurir, metode_pembayaran, kode_voucher, total_harga, subtotal_barang, ongkos_kirim, biaya_layanan, komisi_persen, komisi_platform, dana_bersih_seller, status_pencairan, status_pesanan, status_pembayaran, qris_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${expiresSqlExpr})`,
       [
         kodePesanan,
         idPengguna,
@@ -573,7 +986,11 @@ app.post('/orders', asyncHandler(async (req, res) => {
         (noHp || uRows[0].no_hp || '').trim(),
         (alamat || uRows[0].alamat || '').trim(),
         resolvedBuyerCity,
+        latitude,
+        longitude,
+        lokasiPeta,
         opsiPengiriman,
+        kurirPilihan,
         metodePembayaran,
         kodeVoucher,
         authoritativeTotal,
@@ -594,11 +1011,29 @@ app.post('/orders', asyncHandler(async (req, res) => {
         'INSERT INTO detail_pesanan (id_pesanan, id_produk, nama_barang, harga, jumlah) VALUES (?, ?, ?, ?, ?)',
         [ordRes.insertId, it.id_produk, it.nama_barang, it.harga, it.jumlah]
       );
-      if (!isGateway) {
+      if (isCod) {
         await conn.query('UPDATE produk SET terjual = 1 WHERE id_produk = ?', [it.id_produk]);
       }
       await conn.query('DELETE FROM keranjang WHERE id_pengguna = ? AND id_produk = ?', [idPengguna, it.id_produk]);
     }
+
+    // Simpan otomatis alamat, kota, wilayah RajaOngkir & koordinat peta ke profil pengguna agar checkout berikutnya tidak perlu mengisi ulang
+    const savedHp = (noHp || uRows[0].no_hp || '').trim();
+    const savedCity = resolvedBuyerCity || uRows[0].kota || 'Purwokerto';
+    const savedAlamat = (alamat || uRows[0].alamat || '').trim();
+    await conn.query(
+      `UPDATE pengguna
+       SET no_hp = COALESCE(NULLIF(?, ''), no_hp),
+           kota = COALESCE(NULLIF(?, ''), kota),
+           alamat = COALESCE(NULLIF(?, ''), alamat),
+           latitude = ?,
+           longitude = ?,
+           lokasi_peta = ?,
+           destination_id = ?,
+           destination_label = ?
+       WHERE id_pengguna = ?`,
+      [savedHp, savedCity, savedAlamat, latitude, longitude, lokasiPeta, destinationId, destinationLabel, idPengguna]
+    );
 
     await conn.commit();
 
@@ -698,6 +1133,38 @@ app.post('/orders/:id/payment-proof', (req, res, next) => {
   const relPath = `public/uploads/${uploaded.filename}`;
   const note = String(req.body.catatan_pembayaran ?? req.body.note ?? '').trim();
 
+  const [orderItems] = await db.query('SELECT id_produk FROM detail_pesanan WHERE id_pesanan = ?', [req.params.id]);
+  for (const it of orderItems) {
+    const [[claimed]] = await db.query(
+      `SELECT COUNT(*) AS cnt
+       FROM detail_pesanan dp
+       JOIN pesanan o ON o.id_pesanan = dp.id_pesanan
+       WHERE dp.id_produk = ?
+         AND o.id_pesanan != ?
+         AND o.status_pesanan != 'Dibatalkan'
+         AND COALESCE(o.status_pembayaran, '') != 'Kedaluwarsa'
+         AND (
+           o.status_pembayaran IN ('Menunggu Validasi', 'Tervalidasi', 'COD')
+           OR UPPER(COALESCE(o.metode_pembayaran, '')) LIKE '%COD%'
+         )`,
+      [it.id_produk, req.params.id]
+    );
+    if (Number(claimed.cnt) > 0) {
+      removeTempFile();
+      await db.query(
+        `UPDATE pesanan
+         SET status_pesanan = 'Dibatalkan',
+             catatan_pembayaran = 'Produk pada pesanan ini sudah lebih dulu dibeli dan dibayar pengguna lain.'
+         WHERE id_pesanan = ?`,
+        [req.params.id]
+      );
+      return res.status(400).json({
+        status: 'error',
+        message: 'Maaf, produk pada pesanan ini sudah lebih dulu dibeli dan dibayar pengguna lain.'
+      });
+    }
+  }
+
   await db.query(
     `UPDATE pesanan
      SET bukti_pembayaran = ?,
@@ -708,6 +1175,10 @@ app.post('/orders/:id/payment-proof', (req, res, next) => {
      WHERE id_pesanan = ?`,
     [relPath, note || null, req.params.id]
   );
+
+  for (const it of orderItems) {
+    await db.query('UPDATE produk SET terjual = 1 WHERE id_produk = ?', [it.id_produk]);
+  }
 
   const [updatedRows] = await db.query(
     `SELECT o.*, u.nama AS user_name, u.email AS user_email
@@ -724,7 +1195,7 @@ app.post('/orders/:id/payment-proof', (req, res, next) => {
       await createDbNotification(
         sId,
         `Bukti Pembayaran ${order.kode_pesanan} Diterima`,
-        `Pembeli telah mengirim bukti transfer untuk ${order.kode_pesanan}. Menunggu verifikasi Admin Rekber ReUse Market.`,
+        `Pembeli telah mengirim bukti transfer untuk ${order.kode_pesanan}. Menunggu verifikasi Admin ReUse Market.`,
         'receipt'
       );
     }
@@ -732,12 +1203,12 @@ app.post('/orders/:id/payment-proof', (req, res, next) => {
 
   res.json({
     status: 'success',
-    message: `Bukti pembayaran untuk ${order.kode_pesanan} berhasil dikirim ke Rekening Rekber Admin dan sedang diverifikasi Admin.`,
+    message: `Bukti pembayaran untuk ${order.kode_pesanan} berhasil dikirim dan sedang diverifikasi Admin.`,
     data: hydrated
   });
 }));
 
-// PATCH /orders/:id/payment-validation - Admin Rekber validates or rejects buyer's transfer proof
+// PATCH /orders/:id/payment-validation - Admin validates or rejects buyer's transfer proof
 app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
   await ensureOrderPaymentColumns();
   const decision = String(req.body.decision || req.body.aksi || '').trim().toLowerCase();
@@ -753,7 +1224,7 @@ app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
   if (!isAdminReq) {
     return res.status(403).json({
       status: 'error',
-      message: 'Dalam sistem Full Rekber, verifikasi bukti transfer dilakukan oleh Admin melalui Admin Panel.'
+      message: 'Verifikasi bukti transfer dilakukan oleh Admin melalui Admin Panel.'
     });
   }
 
@@ -770,6 +1241,7 @@ app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Pembeli belum mengunggah bukti pembayaran.' });
   }
 
+  const [valItems] = await db.query('SELECT id_produk FROM detail_pesanan WHERE id_pesanan = ?', [req.params.id]);
   if (isApprove) {
     await db.query(
       `UPDATE pesanan
@@ -779,8 +1251,11 @@ app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
        WHERE id_pesanan = ?`,
       [req.params.id]
     );
+    for (const it of valItems) {
+      await db.query('UPDATE produk SET terjual = 1 WHERE id_produk = ?', [it.id_produk]);
+    }
   } else {
-    const rejectMsg = reason || 'Bukti transfer ke Rekening Rekber tidak sesuai atau tidak terbaca. Silakan kirim ulang bukti pembayaran.';
+    const rejectMsg = reason || 'Bukti transfer tidak sesuai atau tidak terbaca. Silakan kirim ulang bukti pembayaran.';
     await db.query(
       `UPDATE pesanan
        SET status_pembayaran = 'Ditolak',
@@ -790,6 +1265,25 @@ app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
        WHERE id_pesanan = ?`,
       [rejectMsg, req.params.id]
     );
+    for (const it of valItems) {
+      const [[otherClaim]] = await db.query(
+        `SELECT COUNT(*) AS cnt
+         FROM detail_pesanan dp
+         JOIN pesanan o ON o.id_pesanan = dp.id_pesanan
+         WHERE dp.id_produk = ?
+           AND o.id_pesanan != ?
+           AND o.status_pesanan != 'Dibatalkan'
+           AND COALESCE(o.status_pembayaran, '') != 'Kedaluwarsa'
+           AND (
+             o.status_pembayaran IN ('Menunggu Validasi', 'Tervalidasi', 'COD')
+             OR UPPER(COALESCE(o.metode_pembayaran, '')) LIKE '%COD%'
+           )`,
+        [it.id_produk, req.params.id]
+      );
+      if (Number(otherClaim.cnt) === 0) {
+        await db.query('UPDATE produk SET terjual = 0 WHERE id_produk = ?', [it.id_produk]);
+      }
+    }
   }
 
   const [updatedRows] = await db.query(
@@ -803,9 +1297,9 @@ app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
 
   await createDbNotification(
     order.id_pengguna,
-    isApprove ? `Pembayaran Rekber ${order.kode_pesanan} Terverifikasi` : `Bukti Transfer ${order.kode_pesanan} Ditolak`,
+    isApprove ? `Pembayaran ${order.kode_pesanan} Terverifikasi` : `Bukti Transfer ${order.kode_pesanan} Ditolak`,
     isApprove
-      ? `Admin Rekber telah memverifikasi pembayaran untuk pesanan ${order.kode_pesanan}. Penjual akan segera mengemas barangmu.`
+      ? `Admin telah memverifikasi pembayaran untuk pesanan ${order.kode_pesanan}. Penjual akan segera mengemas barangmu.`
       : `Bukti transfer untuk ${order.kode_pesanan} ditolak Admin (${reason || 'silakan kirim ulang bukti transfer'}).`,
     isApprove ? 'check-circle' : 'alert-circle'
   );
@@ -816,7 +1310,7 @@ app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
       if (Number(sId) !== Number(order.id_pengguna)) {
         await createDbNotification(
           sId,
-          `Dana Rekber Aman • Kemas ${order.kode_pesanan}`,
+          `Pembayaran Terkonfirmasi • Kemas ${order.kode_pesanan}`,
           `Pembayaran ${order.kode_pesanan} sudah diverifikasi Admin (hak pencairan Rp${Number(hydrated.dana_bersih_seller || 0).toLocaleString('id-ID')}). Segera kemas & input No. Resi.`,
           'package'
         );
@@ -827,7 +1321,7 @@ app.patch('/orders/:id/payment-validation', asyncHandler(async (req, res) => {
   res.json({
     status: 'success',
     message: isApprove
-      ? `Pembayaran Rekber ${order.kode_pesanan} tervalidasi! Penjual telah diberitahu untuk mengemas pesanan.`
+      ? `Pembayaran ${order.kode_pesanan} tervalidasi! Penjual telah diberitahu untuk mengemas pesanan.`
       : `Bukti pembayaran ${order.kode_pesanan} ditolak. Pembeli diminta mengirim ulang bukti transfer.`,
     data: hydrated
   });
@@ -866,7 +1360,7 @@ app.patch('/orders/:id/status', asyncHandler(async (req, res) => {
       ['Diproses', 'Dikonfirmasi & Dikemas', 'Dalam Pengiriman', 'Selesai', 'Pesanan Selesai'].includes(status);
 
     if (needsValidation && !isAdminReq) {
-      const err = new Error('Pembayaran Rekber belum tervalidasi. Tunggu konfirmasi Admin / Midtrans terlebih dahulu sebelum mengemas atau mengirim.');
+      const err = new Error('Pembayaran belum tervalidasi. Tunggu konfirmasi Admin / Midtrans terlebih dahulu sebelum mengemas atau mengirim.');
       err.statusCode = 400;
       throw err;
     }
@@ -881,14 +1375,42 @@ app.patch('/orders/:id/status', asyncHandler(async (req, res) => {
         : (order.status_pembayaran === 'Tervalidasi' && nextPayoutStatus !== 'Sudah Dicairkan' ? 'Siap Dicairkan' : nextPayoutStatus);
     }
 
+    let nextTrackingLogs = order.tracking_logs || null;
+    if (status === 'Dalam Pengiriman' && !parseTrackingLogs(order.tracking_logs)) {
+      const { originCity, destinationCity } = await resolveOrderRouteCities(order);
+      const effectiveCourier = kurir || order.kurir || 'Kurir Ekspedisi';
+      const effectiveResi = noResi || order.no_resi || buildCourierWaybillCode(effectiveCourier);
+      const initTl = buildLogisticsTimeline({
+        courier: effectiveCourier,
+        waybill: effectiveResi,
+        originCity,
+        destinationCity,
+        initialStage: 1,
+        simulation: isShippingSimulationEnabled()
+      });
+      nextTrackingLogs = JSON.stringify(initTl);
+    } else if (isCompleting) {
+      const existingTl = parseTrackingLogs(order.tracking_logs);
+      if (existingTl && Array.isArray(existingTl.steps)) {
+        const nowIso = new Date().toISOString();
+        const nowLabel = formatWibTimeLabel(nowIso);
+        existingTl.current_stage = 4;
+        existingTl.arrived = true;
+        existingTl.last_advanced_at = nowIso;
+        existingTl.steps = existingTl.steps.map((s) => ({ ...s, done: true, time: s.time || nowLabel }));
+        nextTrackingLogs = JSON.stringify(existingTl);
+      }
+    }
+
     await conn.query(
       `UPDATE pesanan
        SET status_pesanan = ?,
            kurir = COALESCE(?, kurir),
            no_resi = COALESCE(?, no_resi),
+           tracking_logs = COALESCE(?, tracking_logs),
            status_pencairan = ?
        WHERE id_pesanan = ?`,
-      [status, kurir, noResi, nextPayoutStatus, req.params.id]
+      [status, kurir, noResi, nextTrackingLogs, nextPayoutStatus, req.params.id]
     );
 
     if (status === 'Dibatalkan') {
@@ -898,7 +1420,14 @@ app.patch('/orders/:id/status', asyncHandler(async (req, res) => {
           `SELECT COUNT(*) AS cnt
            FROM detail_pesanan dp
            JOIN pesanan o ON o.id_pesanan = dp.id_pesanan
-           WHERE dp.id_produk = ? AND o.id_pesanan != ? AND o.status_pesanan != 'Dibatalkan' AND COALESCE(o.status_pembayaran, '') != 'Kedaluwarsa'`,
+           WHERE dp.id_produk = ?
+             AND o.id_pesanan != ?
+             AND o.status_pesanan != 'Dibatalkan'
+             AND COALESCE(o.status_pembayaran, '') != 'Kedaluwarsa'
+             AND NOT (
+               COALESCE(o.status_pembayaran, 'Belum Bayar') IN ('Belum Bayar', 'Ditolak')
+               AND UPPER(COALESCE(o.metode_pembayaran, '')) NOT LIKE '%COD%'
+             )`,
           [it.id_produk, req.params.id]
         );
         if (otherActive.cnt === 0) {
@@ -973,7 +1502,7 @@ app.patch('/orders/:id/payout', asyncHandler(async (req, res) => {
   await ensureOrderPaymentColumns();
   const isAdminReq = req.headers['x-admin-panel'] === 'true';
   if (!isAdminReq) {
-    return res.status(403).json({ status: 'error', message: 'Hanya Admin yang dapat melakukan pencairan dana Rekber ke penjual.' });
+    return res.status(403).json({ status: 'error', message: 'Hanya Admin yang dapat melakukan pencairan dana ke penjual.' });
   }
 
   const [rows] = await db.query('SELECT * FROM pesanan WHERE id_pesanan = ? LIMIT 1', [req.params.id]);
@@ -985,7 +1514,7 @@ app.patch('/orders/:id/payout', asyncHandler(async (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Pesanan harus berstatus Selesai (diterima pembeli) sebelum dana dicairkan.' });
   }
   if (isCodPaymentMethod(order.metode_pembayaran)) {
-    return res.status(400).json({ status: 'error', message: 'Pesanan COD dibayar tunai langsung ke penjual dan tidak dicairkan via Rekber.' });
+    return res.status(400).json({ status: 'error', message: 'Pesanan COD dibayar tunai langsung ke penjual dan tidak memerlukan pencairan.' });
   }
   if (order.status_pembayaran !== 'Tervalidasi') {
     return res.status(400).json({ status: 'error', message: 'Pembayaran pesanan belum berstatus Tervalidasi.' });
@@ -994,7 +1523,7 @@ app.patch('/orders/:id/payout', asyncHandler(async (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Dana pesanan ini sudah dicairkan sebelumnya.' });
   }
 
-  const note = req.body.catatan_pencairan ? String(req.body.catatan_pencairan).trim() : 'Dana telah ditransfer Admin Rekber ke rekening penjual.';
+  const note = req.body.catatan_pencairan ? String(req.body.catatan_pencairan).trim() : 'Dana telah ditransfer Admin ke rekening penjual.';
   await db.query(
     `UPDATE pesanan
      SET status_pencairan = 'Sudah Dicairkan',
@@ -1776,7 +2305,7 @@ async function executeIrisDisbursementForOrder(orderId) {
     return { ok: false, error: 'Pesanan belum berstatus Selesai (diterima pembeli).' };
   }
   if (order.status_pembayaran !== 'Tervalidasi' || isCodPaymentMethod(order.metode_pembayaran)) {
-    return { ok: false, error: 'Pesanan bukan transaksi Rekber tervalidasi.' };
+    return { ok: false, error: 'Pesanan belum memiliki pembayaran tervalidasi untuk pencairan otomatis.' };
   }
 
   const recipient = resolveSellerIrisRecipient(order);
@@ -2039,17 +2568,189 @@ app.post('/payment/midtrans/iris-webhook', asyncHandler(async (req, res) => {
   res.json({ status: 'success', reference_no: refNo, iris_status: st, status_pencairan: nextPayoutStatus });
 }));
 
+// ==================== RAJAONGKIR V2 SHIPPING API (CACHED & QUOTA-GUARDED) ====================
+app.get('/shipping/quota', asyncHandler(async (req, res) => {
+  const quota = await getQuotaStatus();
+  res.json({ status: 'success', data: quota });
+}));
+
+app.get('/shipping/destinations', asyncHandler(async (req, res) => {
+  const search = String(req.query.search ?? req.query.q ?? '').trim();
+  const limit = parseInt(req.query.limit, 10) || 8;
+  if (search.length < 2) {
+    return res.status(400).json({ status: 'error', message: 'Kata kunci wilayah minimal 2 karakter.' });
+  }
+  const result = await searchDomesticDestinations(search, limit);
+  res.json({ status: 'success', ...result });
+}));
+
+app.get('/shipping/geocode', asyncHandler(async (req, res) => {
+  const data = await reverseGeocodeCoordinates(req.query.lat, req.query.lon);
+  res.json({ status: 'success', data });
+}));
+
+app.get('/shipping/geocode-search', asyncHandler(async (req, res) => {
+  const q = String(req.query.q ?? req.query.search ?? '').trim();
+  const limit = parseInt(req.query.limit, 10) || 6;
+  const data = await searchMapLocations(q, limit);
+  res.json({ status: 'success', data });
+}));
+
+app.post('/shipping/cost', asyncHandler(async (req, res) => {
+  const originId = req.body.origin_id ?? null;
+  const originCity = String(req.body.origin_city ?? '').trim();
+  const destinationId = req.body.destination_id ?? null;
+  const destinationCity = String(req.body.destination_city ?? '').trim();
+  const weightGram = Math.max(100, parseInt(req.body.weight_gram ?? req.body.total_weight ?? 500, 10) || 500);
+
+  if (!originId && !originCity) {
+    return res.status(400).json({ status: 'error', message: 'origin_id atau origin_city wajib diisi.' });
+  }
+  if (!destinationId && !destinationCity) {
+    return res.status(400).json({ status: 'error', message: 'destination_id atau destination_city wajib diisi.' });
+  }
+
+  const result = await calculateDomesticShippingCost({
+    originId,
+    originCity,
+    destinationId,
+    destinationCity,
+    weightGram
+  });
+  res.json({ status: 'success', ...result });
+}));
+
+// ==================== SIMULASI PICK-UP KURIR & TRACKING BERTAHAP ====================
+// POST /orders/:id/pickup - seller requests automated courier pick-up & auto-generates resi
+app.post('/orders/:id/pickup', asyncHandler(async (req, res) => {
+  await ensureOrderPaymentColumns();
+  if (!isShippingSimulationEnabled()) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Simulasi pick-up kurir dinonaktifkan (SHIPPING_SIMULATION=false). Gunakan input resi manual dari kurir.'
+    });
+  }
+
+  const [rows] = await db.query('SELECT * FROM pesanan WHERE id_pesanan = ? OR kode_pesanan = ? LIMIT 1', [req.params.id, req.params.id]);
+  if (!rows.length) {
+    return res.status(404).json({ status: 'error', message: 'Pesanan tidak ditemukan.' });
+  }
+  const order = rows[0];
+  if (['Dibatalkan', 'Selesai', 'Pesanan Selesai'].includes(order.status_pesanan)) {
+    return res.status(400).json({ status: 'error', message: `Pesanan berstatus ${order.status_pesanan} tidak dapat di-pick-up.` });
+  }
+
+  const isCod = isCodPaymentMethod(order.metode_pembayaran);
+  if (!isCod && order.status_pembayaran !== 'Tervalidasi') {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Pembayaran pembeli belum tervalidasi. Tunggu pembayaran lunas sebelum request pick-up.'
+    });
+  }
+
+  const requestedCourier = String(req.body.kurir || order.kurir || '').trim();
+  const courier = requestedCourier || (isCod ? 'Kurir Lokal ReUse' : 'JNE');
+  const waybill = order.no_resi || buildCourierWaybillCode(courier);
+  const { originCity, destinationCity } = await resolveOrderRouteCities(order);
+
+  const tl = parseTrackingLogs(order.tracking_logs) || buildLogisticsTimeline({
+    courier,
+    waybill,
+    originCity,
+    destinationCity,
+    initialStage: 0,
+    simulation: true
+  });
+
+  await db.query(
+    `UPDATE pesanan
+     SET status_pesanan = 'Dalam Pengiriman',
+         kurir = ?,
+         no_resi = ?,
+         tracking_logs = ?
+     WHERE id_pesanan = ?`,
+    [courier, waybill, JSON.stringify(tl), order.id_pesanan]
+  );
+
+  await createDbNotification(
+    order.id_pengguna,
+    `Pick-up Kurir ${order.kode_pesanan} Dijadwalkan`,
+    `Penjual telah me-request pick-up ${courier}. No. Resi otomatis: ${waybill}. Pantau perjalanan paket di Lacak Detail.`,
+    'truck'
+  );
+
+  const [updatedRows] = await db.query(
+    'SELECT o.*, u.nama AS user_name, u.email AS user_email FROM pesanan o LEFT JOIN pengguna u ON u.id_pengguna = o.id_pengguna WHERE o.id_pesanan = ?',
+    [order.id_pesanan]
+  );
+  const [hydrated] = await hydrateOrders(updatedRows);
+
+  res.json({
+    status: 'success',
+    message: `Pick-up kurir ${courier} berhasil! Resi otomatis: ${waybill}`,
+    kurir: courier,
+    no_resi: waybill,
+    data: hydrated
+  });
+}));
+
+// POST /orders/:id/simulate-delivery - advance courier tracking checkpoint (next step or mark arrived)
+app.post('/orders/:id/simulate-delivery', asyncHandler(async (req, res) => {
+  await ensureOrderPaymentColumns();
+  if (!isShippingSimulationEnabled()) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Simulasi tracking kurir dinonaktifkan (SHIPPING_SIMULATION=false).'
+    });
+  }
+
+  const [rows] = await db.query('SELECT * FROM pesanan WHERE id_pesanan = ? OR kode_pesanan = ? LIMIT 1', [req.params.id, req.params.id]);
+  if (!rows.length) {
+    return res.status(404).json({ status: 'error', message: 'Pesanan tidak ditemukan.' });
+  }
+  const order = rows[0];
+  if (order.status_pesanan !== 'Dalam Pengiriman') {
+    return res.status(400).json({
+      status: 'error',
+      message: `Hanya pesanan berstatus "Dalam Pengiriman" yang dapat disimulasikan pergerakan kurirnya (status saat ini: ${order.status_pesanan}).`
+    });
+  }
+
+  const action = String(req.body.action || 'next').toLowerCase() === 'deliver' ? 'deliver' : 'next';
+  const updatedTl = await advanceOrderTrackingTimeline(order, action);
+
+  const [updatedRows] = await db.query(
+    'SELECT o.*, u.nama AS user_name, u.email AS user_email FROM pesanan o LEFT JOIN pengguna u ON u.id_pengguna = o.id_pengguna WHERE o.id_pesanan = ?',
+    [order.id_pesanan]
+  );
+  const [hydrated] = await hydrateOrders(updatedRows);
+  const currentStep = updatedTl.steps.find((s) => s.stage === updatedTl.current_stage) || updatedTl.steps[updatedTl.steps.length - 1];
+
+  res.json({
+    status: 'success',
+    message: `Status kurir: ${currentStep?.title || 'Diperbarui'}${updatedTl.arrived ? ' (Paket sudah tiba!)' : ''}`,
+    current_stage: updatedTl.current_stage,
+    arrived: updatedTl.arrived,
+    data: hydrated
+  });
+}));
+
 attachErrorHandlers(app, 'order-service');
 
 function startServer(port = PORT) {
+  ensureShippingSchema().catch((err) => {
+    console.error('⚠️ Gagal memastikan tabel cache ongkir RajaOngkir:', err.message);
+  });
   ensureOrderPaymentColumns()
-    .then(() => expireUnpaidOrders())
+    .then(() => Promise.all([expireUnpaidOrders(), autoAdvanceSimulatedShipments(), autoCompleteArrivedOrders()]))
     .catch((err) => {
       console.error('⚠️ Gagal memastikan kolom pembayaran pesanan:', err.message);
     });
   const expireTimer = setInterval(() => {
     expireUnpaidOrders().catch(() => {});
-  }, 20000);
+    autoAdvanceSimulatedShipments().catch(() => {});
+    autoCompleteArrivedOrders().catch(() => {});
+  }, 15000);
   if (typeof expireTimer.unref === 'function') expireTimer.unref();
 
   return app.listen(port, () => {

@@ -26,9 +26,32 @@ async function setupDatabase() {
         password VARCHAR(100) NOT NULL,
         no_hp VARCHAR(20) DEFAULT NULL,
         kota VARCHAR(50) DEFAULT 'Purwokerto',
-        alamat TEXT DEFAULT NULL
+        alamat TEXT DEFAULT NULL,
+        latitude DECIMAL(10,7) DEFAULT NULL,
+        longitude DECIMAL(10,7) DEFAULT NULL,
+        lokasi_peta VARCHAR(255) DEFAULT NULL,
+        destination_id INT(11) DEFAULT NULL,
+        destination_label VARCHAR(180) DEFAULT NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
     `);
+
+    const [userCols] = await connection.query('SHOW COLUMNS FROM pengguna');
+    const userColSet = new Set(userCols.map((c) => c.Field));
+    if (!userColSet.has('latitude')) {
+      await connection.query('ALTER TABLE pengguna ADD COLUMN latitude DECIMAL(10,7) DEFAULT NULL AFTER alamat');
+    }
+    if (!userColSet.has('longitude')) {
+      await connection.query('ALTER TABLE pengguna ADD COLUMN longitude DECIMAL(10,7) DEFAULT NULL AFTER latitude');
+    }
+    if (!userColSet.has('lokasi_peta')) {
+      await connection.query('ALTER TABLE pengguna ADD COLUMN lokasi_peta VARCHAR(255) DEFAULT NULL AFTER longitude');
+    }
+    if (!userColSet.has('destination_id')) {
+      await connection.query('ALTER TABLE pengguna ADD COLUMN destination_id INT(11) DEFAULT NULL AFTER lokasi_peta');
+    }
+    if (!userColSet.has('destination_label')) {
+      await connection.query('ALTER TABLE pengguna ADD COLUMN destination_label VARCHAR(180) DEFAULT NULL AFTER destination_id');
+    }
 
     // 2. Tabel produk (relasi ke pengguna)
     await connection.query(`
@@ -46,6 +69,7 @@ async function setupDatabase() {
         terverifikasi TINYINT(1) DEFAULT 0,
         terjual TINYINT(1) DEFAULT 0,
         hemat_co2 INT(11) DEFAULT 6,
+        berat_gram INT(11) NOT NULL DEFAULT 500,
         gambar VARCHAR(255) NOT NULL,
         deskripsi TEXT DEFAULT NULL,
         KEY id_pengguna (id_pengguna),
@@ -54,6 +78,12 @@ async function setupDatabase() {
           ON DELETE SET NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
     `);
+
+    const [produkCols] = await connection.query('SHOW COLUMNS FROM produk');
+    const prodColSet = new Set(produkCols.map((c) => c.Field));
+    if (!prodColSet.has('berat_gram')) {
+      await connection.query('ALTER TABLE produk ADD COLUMN berat_gram INT(11) NOT NULL DEFAULT 500 AFTER hemat_co2');
+    }
 
     // 3. Tabel pesanan (relasi ke pengguna)
     await connection.query(`
@@ -67,6 +97,8 @@ async function setupDatabase() {
         opsi_pengiriman VARCHAR(100) NOT NULL,
         kurir VARCHAR(60) DEFAULT NULL,
         no_resi VARCHAR(100) DEFAULT NULL,
+        tracking_logs LONGTEXT DEFAULT NULL,
+        auto_confirm_at DATETIME DEFAULT NULL,
         metode_pembayaran VARCHAR(50) NOT NULL,
         kode_voucher VARCHAR(30) DEFAULT '',
         total_harga INT(11) NOT NULL,
@@ -88,6 +120,9 @@ async function setupDatabase() {
         catatan_pembayaran TEXT DEFAULT NULL,
         divalidasi_pada DATETIME DEFAULT NULL,
         kota_pembeli VARCHAR(50) DEFAULT NULL,
+        latitude DECIMAL(10,7) DEFAULT NULL,
+        longitude DECIMAL(10,7) DEFAULT NULL,
+        lokasi_peta VARCHAR(255) DEFAULT NULL,
         approval_code VARCHAR(40) DEFAULT NULL,
         qris_expires_at DATETIME DEFAULT NULL,
         midtrans_url VARCHAR(500) DEFAULT NULL,
@@ -118,6 +153,15 @@ async function setupDatabase() {
     if (!colSet.has('kota_pembeli')) {
       await connection.query('ALTER TABLE pesanan ADD COLUMN kota_pembeli VARCHAR(50) DEFAULT NULL AFTER alamat');
     }
+    if (!colSet.has('latitude')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN latitude DECIMAL(10,7) DEFAULT NULL AFTER kota_pembeli');
+    }
+    if (!colSet.has('longitude')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN longitude DECIMAL(10,7) DEFAULT NULL AFTER latitude');
+    }
+    if (!colSet.has('lokasi_peta')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN lokasi_peta VARCHAR(255) DEFAULT NULL AFTER longitude');
+    }
     if (!colSet.has('approval_code')) {
       await connection.query('ALTER TABLE pesanan ADD COLUMN approval_code VARCHAR(40) DEFAULT NULL AFTER kota_pembeli');
     }
@@ -138,6 +182,12 @@ async function setupDatabase() {
     }
     if (!colSet.has('no_resi')) {
       await connection.query('ALTER TABLE pesanan ADD COLUMN no_resi VARCHAR(100) DEFAULT NULL AFTER kurir');
+    }
+    if (!colSet.has('tracking_logs')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN tracking_logs LONGTEXT DEFAULT NULL AFTER no_resi');
+    }
+    if (!colSet.has('auto_confirm_at')) {
+      await connection.query('ALTER TABLE pesanan ADD COLUMN auto_confirm_at DATETIME DEFAULT NULL AFTER tracking_logs');
     }
     if (!colSet.has('subtotal_barang')) {
       await connection.query('ALTER TABLE pesanan ADD COLUMN subtotal_barang INT(11) DEFAULT 0 AFTER total_harga');
@@ -245,6 +295,8 @@ async function setupDatabase() {
         nomor_rekening VARCHAR(50) NOT NULL,
         atas_nama VARCHAR(100) NOT NULL,
         deskripsi_toko TEXT DEFAULT NULL,
+        origin_destination_id INT(11) DEFAULT NULL,
+        origin_label VARCHAR(180) DEFAULT NULL,
         dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP(),
         diperbarui_pada DATETIME DEFAULT CURRENT_TIMESTAMP() ON UPDATE CURRENT_TIMESTAMP(),
         CONSTRAINT profil_penjual_ibfk_1
@@ -252,6 +304,15 @@ async function setupDatabase() {
           ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
     `);
+
+    const [sellerCols] = await connection.query('SHOW COLUMNS FROM profil_penjual');
+    const sellerColSet = new Set(sellerCols.map((c) => c.Field));
+    if (!sellerColSet.has('origin_destination_id')) {
+      await connection.query('ALTER TABLE profil_penjual ADD COLUMN origin_destination_id INT(11) DEFAULT NULL AFTER deskripsi_toko');
+    }
+    if (!sellerColSet.has('origin_label')) {
+      await connection.query('ALTER TABLE profil_penjual ADD COLUMN origin_label VARCHAR(180) DEFAULT NULL AFTER origin_destination_id');
+    }
 
     // 8. Tabel rekening_penjual (multi akun Bank & E-Wallet per penjual)
     await connection.query(`
@@ -323,7 +384,32 @@ async function setupDatabase() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
     `);
 
-    console.log(`✅ Database ${dbName} beserta tabel (pengguna, produk, pesanan, detail_pesanan, favorit, keranjang, profil_penjual, rekening_penjual, notifikasi, tanya_jawab) siap digunakan!`);
+    // 11. Tabel cache & pelacak kuota harian RajaOngkir (hemat kuota 100 hit/hari)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS shipping_destination_cache (
+        query_key VARCHAR(120) NOT NULL PRIMARY KEY,
+        results_json MEDIUMTEXT NOT NULL,
+        updated_at DATETIME NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `);
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS shipping_cost_cache (
+        cache_key VARCHAR(160) NOT NULL PRIMARY KEY,
+        services_json MEDIUMTEXT NOT NULL,
+        updated_at DATETIME NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `);
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS shipping_api_quota (
+        usage_date DATE NOT NULL PRIMARY KEY,
+        hit_count INT(11) NOT NULL DEFAULT 0,
+        updated_at DATETIME NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `);
+
+    console.log(`✅ Database ${dbName} beserta tabel (pengguna, produk, pesanan, detail_pesanan, favorit, keranjang, profil_penjual, rekening_penjual, notifikasi, tanya_jawab, shipping_cache) siap digunakan!`);
   } catch (error) {
     console.error('❌ Terjadi kesalahan:', error.message);
   } finally {

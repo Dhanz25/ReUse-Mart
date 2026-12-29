@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - ReUse Market</title>
+    <link rel="icon" type="image/png" href="../assets/reuse_favicon.png" />
+    <link rel="shortcut icon" href="../favicon.ico" />
+    <link rel="apple-touch-icon" href="../assets/reuse_favicon.png" />
     <meta name="description" content="Admin dashboard untuk mengelola platform ReUse Market.">
     <script src="../assets/vendor/tailwindcss.js"></script>
     <script src="../assets/vendor/lucide.min.js"></script>
@@ -475,12 +478,12 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div><label class="form-label">Bank Rekber</label><input type="text" id="set-escrow-bank-provider" value="BCA" class="form-input"></div>
                         <div><label class="form-label">No. Rek Bank</label><input type="text" id="set-escrow-bank-number" value="8801081234567890" class="form-input"></div>
-                        <div><label class="form-label">Atas Nama Bank</label><input type="text" id="set-escrow-bank-holder" value="ReUse Market Indonesia (Rekber)" class="form-input"></div>
+                        <div><label class="form-label">Atas Nama Bank</label><input type="text" id="set-escrow-bank-holder" value="ReUse Market Indonesia" class="form-input"></div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div><label class="form-label">E-Wallet Rekber</label><input type="text" id="set-escrow-ewallet-provider" value="DANA" class="form-input"></div>
                         <div><label class="form-label">No. E-Wallet</label><input type="text" id="set-escrow-ewallet-number" value="081234567890" class="form-input"></div>
-                        <div><label class="form-label">Atas Nama E-Wallet</label><input type="text" id="set-escrow-ewallet-holder" value="ReUse Market Indonesia (Rekber)" class="form-input"></div>
+                        <div><label class="form-label">Atas Nama E-Wallet</label><input type="text" id="set-escrow-ewallet-holder" value="ReUse Market Indonesia" class="form-input"></div>
                     </div>
                 </div>
                 <div><label class="form-label">Pesan Mode Maintenance</label><textarea id="set-maint-msg" rows="2" placeholder="Platform sedang dalam pemeliharaan..." class="form-input"></textarea></div>
@@ -1545,10 +1548,18 @@ function viewOrder(id) {
           '</div>'
         : '';
 
+    const canSimArrive = o.tracking_sim_enabled !== false && o.status_pesanan === 'Dalam Pengiriman' && !o.tracking_arrived;
+    const tlStep = (o.tracking_timeline && Array.isArray(o.tracking_timeline.steps))
+        ? (o.tracking_timeline.steps.find(function (s) { return Number(s.stage) === Number(o.tracking_timeline.current_stage); }) || null)
+        : null;
+    const trackingBlock = tlStep
+        ? '<div class="flex justify-between items-center py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Logistik Kurir</span><span class="text-xs font-semibold ' + (o.tracking_arrived ? 'text-emerald-400' : 'text-blue-400') + '">' + escapeHtml(tlStep.title) + (o.no_resi ? ' (' + escapeHtml(o.no_resi) + ')' : '') + '</span></div>'
+        : '';
+
     document.getElementById('order-modal-content').innerHTML =
         '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Kode Pesanan</span><span class="text-xs font-mono font-bold text-brand-400">' + escapeHtml(o.kode_pesanan) + '</span></div>' +
         '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Pembeli</span><span class="text-xs font-semibold text-white">' + escapeHtml(o.nama_penerima || o.user_name || '-') + ' (' + escapeHtml(o.no_hp || '-') + ')</span></div>' +
-        '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Alamat &amp; Pengiriman</span><p class="text-xs text-slate-200">' + escapeHtml(o.alamat || '-') + '</p><p class="text-[11px] text-slate-400 mt-0.5">' + escapeHtml(o.opsi_pengiriman || '-') + (o.no_resi ? ' • <strong class="text-blue-400">' + escapeHtml(o.kurir || 'Kurir') + ' Resi: ' + escapeHtml(o.no_resi) + '</strong>' : '') + '</p></div>' +
+        '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Alamat &amp; Pengiriman</span><p class="text-xs text-slate-200">' + escapeHtml(o.alamat || '-') + '</p>' + (o.latitude != null && o.longitude != null && !(Math.abs(Number(o.latitude)) < 0.0001 && Math.abs(Number(o.longitude)) < 0.0001) ? '<p class="mt-1"><a href="https://www.google.com/maps?q=' + encodeURIComponent(o.latitude + ',' + o.longitude) + '" target="_blank" rel="noopener" class="text-[11px] font-bold text-teal-400 hover:underline">Buka Pin Peta Pembeli (' + Number(o.latitude).toFixed(5) + ', ' + Number(o.longitude).toFixed(5) + ') ↗</a></p>' : '') + '<p class="text-[11px] text-slate-400 mt-0.5">' + escapeHtml(o.opsi_pengiriman || '-') + (o.no_resi ? ' • <strong class="text-blue-400">' + escapeHtml(o.kurir || 'Kurir') + ' Resi: ' + escapeHtml(o.no_resi) + '</strong>' : '') + '</p></div>' +
         '<div class="py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500 block mb-1">Item Pesanan</span>' + itemsHtml + '</div>' +
         '<div class="py-2 border-b border-[#2a2d3e] space-y-1 text-xs">' +
             '<div class="flex justify-between"><span class="text-slate-500">Subtotal Barang</span><span class="text-slate-200">' + formatRp(o.subtotal_barang || 0) + '</span></div>' +
@@ -1563,6 +1574,7 @@ function viewOrder(id) {
         (sellerAccounts.length ? '<div class="py-2 border-b border-[#2a2d3e] space-y-1.5"><span class="text-xs text-slate-500 block">Rekening Pencairan Seller</span>' + sellerAccounts.join('') + '</div>' : '') +
         '<div class="flex justify-between py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Total Dibayar Pembeli</span><span class="text-xs font-bold text-white">' + formatRp(o.total_harga) + '</span></div>' +
         '<div class="flex justify-between items-center py-2 border-b border-[#2a2d3e]"><span class="text-xs text-slate-500">Status Pencairan</span>' + payoutStatusBadge(o) + '</div>' +
+        trackingBlock +
         irisModalBlock +
         '<div class="flex justify-between items-center py-2"><span class="text-xs text-slate-500">Status Pesanan</span>' + orderStatusBadge(o.status_pesanan) + '</div>' +
         '<div class="pt-2"><label class="form-label">Ubah Status Pesanan</label>' +
@@ -1578,6 +1590,9 @@ function viewOrder(id) {
             ? '<button onclick="approveOrderPayment(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Validasi Transfer</button>' +
               '<button onclick="rejectOrderPayment(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/30 text-xs font-bold rounded-xl">Tolak Bukti</button>'
             : '') +
+        (canSimArrive
+            ? '<button onclick="simulateOrderArrived(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl">Simulasikan Paket Tiba</button>'
+            : '') +
         (canRetryIris
             ? '<button onclick="triggerIrisPayout(' + o.id_pesanan + ', true)" class="py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">Cairkan via Midtrans Iris</button>'
             : '') +
@@ -1589,6 +1604,17 @@ function viewOrder(id) {
         '<button onclick="closeModal(\'order-modal\')" class="py-2.5 px-4 bg-[#2a2d3e] hover:bg-[#333650] text-slate-300 text-xs font-semibold rounded-xl">Tutup</button>';
 
     openModal('order-modal');
+}
+
+async function simulateOrderArrived(id, fromModal) {
+    try {
+        const res = await apiRequest('/orders/' + id + '/simulate-delivery', { method: 'POST', body: { action: 'deliver' } });
+        if (fromModal) closeModal('order-modal');
+        adminToast(res?.message || 'Status kurir diperbarui ke Paket Tiba.', 'truck');
+        await loadDashboard(false);
+    } catch (err) {
+        adminToast(err.message, 'alert-circle');
+    }
 }
 
 async function approveOrderPayment(id, fromModal) {
@@ -1908,14 +1934,26 @@ function renderAnalyticsCards() {
 async function checkServicesHealth(notify) {
     const box = document.getElementById('services-health-list');
     try {
-        const res = await fetch(API_BASE + '/health');
+        const [res, quotaRes] = await Promise.all([
+            fetch(API_BASE + '/health'),
+            fetch(API_BASE + '/shipping/quota').catch(function () { return null; })
+        ]);
         const json = await res.json();
         const svcs = json.services || {};
-        box.innerHTML = Object.keys(svcs).map(function (name) {
+        let html = Object.keys(svcs).map(function (name) {
             const s = svcs[name];
             const badge = s.ok ? '<span class="badge badge-green text-[10px]">Online (' + escapeHtml(s.state) + ')</span>' : '<span class="badge badge-red text-[10px]">Offline (' + escapeHtml(s.state) + ')</span>';
             return '<div class="flex items-center justify-between py-2 border-b border-[#2a2d3e] last:border-0"><span class="font-mono text-slate-200">' + escapeHtml(name) + '</span>' + badge + '</div>';
         }).join('');
+        if (quotaRes && quotaRes.ok) {
+            const qJson = await quotaRes.json().catch(function () { return null; });
+            const q = qJson && qJson.data;
+            if (q) {
+                const qBadgeClass = q.remaining <= 10 ? 'badge-amber' : 'badge-blue';
+                html += '<div class="flex items-center justify-between py-2 border-t border-[#2a2d3e] mt-1 pt-2.5"><span class="text-slate-300">RajaOngkir Hari Ini</span><span class="badge ' + qBadgeClass + ' text-[10px]">' + Number(q.used || 0) + ' / ' + Number(q.limit || 90) + ' hit (sisa ' + Number(q.remaining || 0) + ')</span></div>';
+            }
+        }
+        box.innerHTML = html;
         if (notify) adminToast('Status layanan diperbarui.', 'server');
     } catch (err) {
         box.innerHTML = '<p class="text-red-400">Server tidak dapat dijangkau.</p>';

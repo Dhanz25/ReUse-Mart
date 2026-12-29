@@ -5,6 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Checkout Pesanan — ReUse Market</title>
+  <link rel="icon" type="image/png" href="assets/reuse_favicon.png" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" href="assets/reuse_favicon.png" />
 
   <script>
     (function () {
@@ -32,21 +35,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css" />
+  <script src="assets/vendor/leaflet/leaflet.js"></script>
   <script src="assets/vendor/lucide.min.js"></script>
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    #co-map { height: 210px; z-index: 10; }
+    @media (min-width: 640px) { #co-map { height: 260px; } }
+    .leaflet-container { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+    .dark #co-map .leaflet-tile-pane { filter: brightness(0.92) contrast(1.03); }
+    .reuse-map-pin-icon { background: transparent; border: none; }
+  </style>
 </head>
 
 <body class="bg-slate-50 dark:bg-[#0B161C] text-slate-800 dark:text-slate-100 antialiased min-h-screen transition-colors duration-300">
   <!-- TOAST -->
-  <div id="co-toast-container" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="co-toast-container" class="fixed top-4 left-3 right-3 sm:left-auto sm:right-4 z-[80] flex flex-col gap-2 sm:w-full max-w-sm pointer-events-none"></div>
 
   <!-- HEADER NAVBAR -->
   <header class="sticky top-0 z-40 bg-white/95 dark:bg-[#0F1E26]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <a href="index.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition shrink-0">
+    <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 h-16 flex items-center justify-between gap-2 sm:gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <a href="index.html" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition shrink-0">
           <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          <span>Kembali ke Katalog</span>
+          <span class="hidden sm:inline">Kembali ke Katalog</span>
         </a>
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-8 h-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -72,7 +84,7 @@
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <main class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-5 sm:py-8">
     <!-- LOADING -->
     <div id="checkout-loading" class="bg-white dark:bg-[#102029] rounded-2xl p-10 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
       <i data-lucide="loader-2" class="w-8 h-8 mx-auto text-teal-600 animate-spin"></i>
@@ -95,7 +107,7 @@
           <i data-lucide="store" class="w-4 h-4"></i>
           <span>Jelajahi Katalog ReUse</span>
         </a>
-        <a href="index.html?orders=1" class="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition">
+        <a href="pesanan.html" class="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition">
           <i data-lucide="receipt" class="w-4 h-4"></i>
           <span>Riwayat Pesanan</span>
         </a>
@@ -103,9 +115,9 @@
     </div>
 
     <!-- CHECKOUT MAIN FORM VIEW -->
-    <form id="checkout-form" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <form id="checkout-form" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
       <!-- LEFT COLUMN: ITEMS + SHIPPING + PAYMENT -->
-      <div class="lg:col-span-7 space-y-5">
+      <div class="lg:col-span-7 xl:col-span-8 space-y-5">
         <!-- 1. Daftar Barang -->
         <section class="bg-white dark:bg-[#102029] rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -125,16 +137,38 @@
 
         <!-- 2. Penerima & Pengiriman -->
         <section class="bg-white dark:bg-[#102029] rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-          <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div class="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-              <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                <i data-lucide="map-pin" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-extrabold">Alamat &amp; Opsi Pengiriman</h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Alamat tersimpan otomatis dipakai kembali untuk pembelian berikutnya</p>
+              </div>
             </div>
-            <div>
-              <h2 class="text-sm font-extrabold">Alamat &amp; Opsi Pengiriman</h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Pastikan nomor WhatsApp dan alamat lengkap aktif</p>
-            </div>
+            <button type="button" id="btn-toggle-address-editor" class="hidden px-3 py-1.5 rounded-xl border border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-[11px] font-extrabold hover:bg-teal-100 transition inline-flex items-center gap-1.5">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span>Ubah Alamat / Peta</span>
+            </button>
           </div>
 
+          <!-- Ringkasan Alamat Tersimpan (Otomatis aktif jika pembeli sudah pernah mengisi alamat/lokasi) -->
+          <div id="co-saved-address-card" class="hidden p-4 rounded-2xl bg-emerald-50/75 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200 text-[10px] font-extrabold">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                <span>Alamat Utama Tersimpan • Tidak Perlu Isi Ulang</span>
+              </span>
+              <span id="co-saved-cod-inline" class="text-[10px] font-bold"></span>
+            </div>
+            <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white" id="co-saved-recipient">-</div>
+            <div class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed" id="co-saved-address-text">-</div>
+            <div id="co-saved-meta-row" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400"></div>
+          </div>
+
+          <!-- Editor Alamat & Peta (Otomatis tersembunyi bila alamat sudah lengkap tersimpan) -->
+          <div id="co-address-editor-wrap" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="co-name" class="block text-xs font-bold mb-1.5">Nama Penerima *</label>
@@ -148,6 +182,46 @@
             </div>
           </div>
 
+          <!-- Maps Location Picker (Gratis OpenStreetMap + Sinkron Otomatis RajaOngkir) -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <i data-lucide="locate-fixed" class="w-4 h-4 text-teal-600 dark:text-teal-400"></i>
+                  <span>Pin Lokasi di Peta (Maps)</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Klik/geser pin atau cari nama tempat untuk isi kota, alamat &amp; ongkir otomatis</p>
+              </div>
+              <button type="button" id="btn-co-use-gps"
+                class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-sm transition shrink-0">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                <span>Gunakan Lokasi Saya</span>
+              </button>
+            </div>
+
+            <div class="relative">
+              <div class="flex gap-2">
+                <input id="co-map-search" type="text" placeholder="Cari jalan, perumahan, kampus, atau kecamatan di peta..."
+                  class="flex-1 px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                <button type="button" id="btn-co-map-search"
+                  class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold shrink-0 transition">
+                  Cari Peta
+                </button>
+              </div>
+              <div id="co-map-search-results" class="hidden mt-1.5 max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 text-xs shadow-lg"></div>
+            </div>
+
+            <div id="co-map" class="w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-200 dark:bg-slate-800"></div>
+
+            <input type="hidden" id="co-lat" />
+            <input type="hidden" id="co-lng" />
+            <input type="hidden" id="co-map-label" />
+
+            <div id="co-map-status" class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Klik peta atau geser marker untuk menentukan titik pengiriman akurat.</span>
+            </div>
+          </div>
+
           <div>
             <div class="flex items-center justify-between gap-2 mb-1.5">
               <label for="co-city" class="block text-xs font-bold">Kota / Kabupaten Pembeli *</label>
@@ -155,6 +229,17 @@
             </div>
             <input id="co-city" type="text" required placeholder="Contoh: Purwokerto, Bandung, Jakarta"
               class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <div class="mt-2.5 space-y-1.5">
+              <label for="co-dest-search" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Kecamatan / Kode Pos Tujuan RajaOngkir (Opsional — untuk tarif lebih presisi)</label>
+              <input type="hidden" id="co-dest-id" />
+              <div class="flex gap-2">
+                <input id="co-dest-search" type="text" placeholder="Ketik kecamatan/kode pos (min. 3 huruf, cth: Purwokerto, Cicendo, 53147)"
+                  class="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                <button type="button" id="btn-co-search-dest" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold shrink-0 transition">Cari</button>
+              </div>
+              <div id="co-dest-selected" class="hidden text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"></div>
+              <div id="co-dest-results" class="hidden max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 text-xs"></div>
+            </div>
           </div>
 
           <div>
@@ -163,14 +248,28 @@
               class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
           </div>
 
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Alamat ini otomatis disimpan untuk pembelian berikutnya.</span>
+            <button type="button" id="btn-save-address-card"
+              class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
+              <span>Simpan &amp; Gunakan Alamat Ini</span>
+            </button>
+          </div>
+          </div>
+
           <div>
             <label for="co-shipping" class="block text-xs font-bold mb-1.5">Opsi Pengiriman</label>
             <select id="co-shipping"
               class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
-              <option value="0">COD Ketemuan Lokal (Gratis)</option>
-              <option value="12000">Reguler 2-3 Hari (Rp12.000)</option>
-              <option value="20000">Ekspres 1 Hari (Rp20.000)</option>
+              <option value="0" data-courier="COD Lokal" data-service-id="cod:local">COD Ketemuan Lokal (Gratis)</option>
+              <option value="12000" data-courier="Kurir Reguler" data-service-id="fallback:reg">Reguler 2-3 Hari (Rp12.000)</option>
+              <option value="20000" data-courier="Kurir Ekspres" data-service-id="fallback:exp">Ekspres 1 Hari (Rp20.000)</option>
             </select>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5 text-[11px]">
+              <span id="co-weight-summary" class="text-slate-500 dark:text-slate-400">Total berat: 500 gr</span>
+              <span id="co-shipping-source-badge" class="font-semibold text-teal-600 dark:text-teal-400">Menyiapkan tarif pengiriman...</span>
+            </div>
           </div>
         </section>
 
@@ -181,8 +280,8 @@
               <i data-lucide="wallet" class="w-4 h-4"></i>
             </div>
             <div>
-              <h2 class="text-sm font-extrabold">Metode Pembayaran (Full Rekber Admin)</h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Dana ditampung aman oleh Admin ReUse Market &amp; baru diteruskan ke penjual setelah barang kamu terima</p>
+              <h2 class="text-sm font-extrabold">Metode Pembayaran</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Dana ditampung aman oleh ReUse Market &amp; baru diteruskan ke penjual setelah barang kamu terima</p>
             </div>
           </div>
 
@@ -194,7 +293,7 @@
                   <i data-lucide="building-2" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
                   <span>Transfer Bank</span>
                 </div>
-                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Rekening Bank Resmi Admin (Rekber)</div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Rekening Bank Resmi ReUse Market</div>
               </div>
             </label>
 
@@ -205,7 +304,7 @@
                   <i data-lucide="smartphone" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
                   <span>Transfer E-Wallet</span>
                 </div>
-                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">E-Wallet Resmi Admin (Rekber)</div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">E-Wallet Resmi ReUse Market</div>
               </div>
             </label>
 
@@ -258,7 +357,7 @@
       </div>
 
       <!-- RIGHT COLUMN: VOUCHER & TOTAL SUMMARY -->
-      <aside class="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+      <aside class="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24 space-y-4">
         <div class="bg-white dark:bg-[#102029] rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
           <h2 class="text-sm font-extrabold flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <i data-lucide="receipt-text" class="w-4 h-4 text-teal-600 dark:text-teal-400"></i>
@@ -276,7 +375,7 @@
               <strong id="co-ship-val">GRATIS</strong>
             </div>
             <div id="co-fee-row" class="flex justify-between">
-              <span class="text-slate-500 dark:text-slate-400">Biaya Layanan Rekber</span>
+              <span class="text-slate-500 dark:text-slate-400">Biaya Layanan</span>
               <strong id="co-fee-val" class="text-emerald-600 dark:text-emerald-400">GRATIS (Promo Awal)</strong>
             </div>
           </div>
@@ -391,10 +490,10 @@
       buyerServiceFee: 0,
       escrowBankProvider: 'BCA',
       escrowBankNumber: '8801081234567890',
-      escrowBankHolder: 'ReUse Market Indonesia (Rekber)',
+      escrowBankHolder: 'ReUse Market Indonesia',
       escrowEwalletProvider: 'DANA',
       escrowEwalletNumber: '081234567890',
-      escrowEwalletHolder: 'ReUse Market Indonesia (Rekber)'
+      escrowEwalletHolder: 'ReUse Market Indonesia'
     };
 
     async function apiRequest(path, options = {}) {
@@ -454,15 +553,6 @@
     }
 
     function mapDbProduct(p) {
-      const payoutList = Array.isArray(p.seller_payout_accounts) && p.seller_payout_accounts.length
-        ? p.seller_payout_accounts
-        : (p.seller_payout_number ? [{
-            metode_pencairan: p.seller_payout_method || 'Bank',
-            provider_pencairan: p.seller_payout_provider || '',
-            nomor_rekening: p.seller_payout_number || '',
-            atas_nama: p.seller_payout_holder || '',
-            is_utama: 1
-          }] : []);
       return {
         id: String(p.id_produk),
         id_produk: Number(p.id_produk),
@@ -474,16 +564,174 @@
         isSoldOut: Boolean(Number(p.terjual)),
         city: p.kota || 'Purwokerto',
         seller: p.seller_store_name || p.nama_penjual || p.owner_name || 'Penjual ReUse',
-        image: resolveImageUrl(p.gambar, p.kategori),
-        payoutAccounts: payoutList.map(a => ({
-          nama_toko: p.seller_store_name || p.nama_penjual || p.owner_name || 'Penjual ReUse',
-          metode_pencairan: a.metode_pencairan === 'E-Wallet' ? 'E-Wallet' : 'Bank',
-          provider_pencairan: a.provider_pencairan || '',
-          nomor_rekening: a.nomor_rekening || '',
-          atas_nama: a.atas_nama || p.seller_payout_holder || '',
-          is_utama: Number(a.is_utama) ? 1 : 0
-        }))
+        weightGram: Math.max(100, Number(p.berat_gram || 500)),
+        originId: p.seller_origin_id ? Number(p.seller_origin_id) : null,
+        originLabel: p.seller_origin_label || '',
+        image: resolveImageUrl(p.gambar, p.kategori)
       };
+    }
+
+    const coDestClientCache = new Map();
+    const coShippingClientCache = new Map();
+    let coShippingDebounce = null;
+    let coDestDebounce = null;
+
+    function getCheckoutTotalWeightGrams() {
+      return Math.max(100, selectedItems.reduce((sum, it) => {
+        const w = Math.max(100, Number(it.product?.weightGram || 500));
+        return sum + w * Math.max(1, Number(it.qty || 1));
+      }, 0));
+    }
+
+    function renderShippingSelectOptions(services, isSameCity) {
+      const shippingSelect = document.getElementById('co-shipping');
+      if (!shippingSelect) return;
+      const prevServiceId = shippingSelect.options[shippingSelect.selectedIndex]?.dataset?.serviceId || '';
+
+      const opts = [];
+      if (isSameCity) {
+        opts.push('<option value="0" data-courier="COD Lokal" data-service-id="cod:local">COD Ketemuan Lokal (Gratis)</option>');
+      }
+      (Array.isArray(services) ? services : []).forEach((svc) => {
+        const courierLabel = `${svc.courier_name || svc.courier_code || 'Kurir'} - ${svc.service || ''}`.trim();
+        const etdPart = svc.etd ? ` (${svc.etd})` : '';
+        opts.push(`<option value="${Number(svc.cost || 0)}" data-courier="${escapeHtml(courierLabel)}" data-service-id="${escapeHtml(svc.id || courierLabel)}">${escapeHtml(courierLabel + etdPart)} — ${formatRp(svc.cost)}</option>`);
+      });
+
+      if (!opts.length) {
+        opts.push('<option value="12000" data-courier="Kurir Reguler" data-service-id="fallback:reg">Kurir Reguler 2-3 Hari — Rp12.000</option>');
+      }
+
+      shippingSelect.innerHTML = opts.join('');
+      const matched = Array.from(shippingSelect.options).find(o => o.dataset.serviceId === prevServiceId);
+      if (matched) {
+        shippingSelect.value = matched.value;
+        matched.selected = true;
+      } else {
+        const checkedPay = document.querySelector('input[name="co-payment"]:checked')?.value || '';
+        const isCodPay = checkedPay === 'Bayar di Tempat (COD)';
+        if (isSameCity && isCodPay) {
+          shippingSelect.selectedIndex = 0;
+        } else {
+          const firstNonCod = Array.from(shippingSelect.options).findIndex(o => Number(o.value) > 0);
+          shippingSelect.selectedIndex = firstNonCod >= 0 ? firstNonCod : 0;
+        }
+      }
+    }
+
+    async function refreshShippingRates(forceImmediate = false) {
+      if (!selectedItems.length) return;
+      const isSameCity = evaluateCodAvailability();
+      const weightGram = getCheckoutTotalWeightGrams();
+      const billableWeight = Math.max(1000, Math.ceil(weightGram / 1000) * 1000);
+
+      const weightEl = document.getElementById('co-weight-summary');
+      if (weightEl) {
+        weightEl.textContent = `Total berat: ${weightGram.toLocaleString('id-ID')} gr (hitungan kurir ${Math.round(billableWeight / 1000)} kg)`;
+      }
+
+      const primaryProd = selectedItems[0]?.product;
+      const originId = primaryProd?.originId || null;
+      const originCity = primaryProd?.city || 'Purwokerto';
+      const destId = Number(document.getElementById('co-dest-id')?.value || 0) || null;
+      const destCity = (document.getElementById('co-city')?.value || '').trim();
+      const badgeEl = document.getElementById('co-shipping-source-badge');
+
+      if (!destId && destCity.length < 3) {
+        if (badgeEl) badgeEl.textContent = 'Isi kota/wilayah untuk cek ongkir RajaOngkir';
+        return;
+      }
+
+      const clientKey = `${originId || originCity.toLowerCase()}|${destId || destCity.toLowerCase()}|${billableWeight}`;
+      if (!forceImmediate && coShippingClientCache.has(clientKey)) {
+        const cachedPayload = coShippingClientCache.get(clientKey);
+        renderShippingSelectOptions(cachedPayload.services, isSameCity);
+        if (badgeEl) badgeEl.textContent = '✓ Tarif RajaOngkir (Cache Lokal)';
+        updateTotalsAndPaymentUI();
+        return;
+      }
+
+      if (badgeEl) badgeEl.textContent = 'Mengecek tarif ongkir...';
+      try {
+        const res = await apiRequest('/shipping/cost', {
+          method: 'POST',
+          body: {
+            origin_id: originId,
+            origin_city: originCity,
+            destination_id: destId,
+            destination_city: destCity,
+            weight_gram: weightGram
+          }
+        });
+        const services = Array.isArray(res.services) ? res.services : [];
+        coShippingClientCache.set(clientKey, res);
+        renderShippingSelectOptions(services, isSameCity);
+        if (badgeEl) {
+          const q = res.quota;
+          const qNote = q ? ` • sisa ${q.remaining}/${q.limit} hit hari ini` : '';
+          if (res.source === 'cache') {
+            badgeEl.textContent = `✓ Tarif RajaOngkir (Cache Hemat Kuota${qNote})`;
+          } else if (res.source === 'rajaongkir') {
+            badgeEl.textContent = `✓ Tarif Resmi RajaOngkir${qNote}`;
+          } else {
+            badgeEl.textContent = res.quota_exceeded
+              ? 'Estimasi Lokal (Kuota API harian tercapai)'
+              : 'Estimasi Ongkir Lokal';
+          }
+        }
+      } catch (err) {
+        if (badgeEl) badgeEl.textContent = 'Estimasi ongkir default aktif';
+      }
+      updateTotalsAndPaymentUI();
+    }
+
+    function scheduleShippingRatesRefresh() {
+      if (coShippingDebounce) clearTimeout(coShippingDebounce);
+      coShippingDebounce = setTimeout(() => {
+        refreshShippingRates();
+      }, 700);
+    }
+
+    async function searchCheckoutDestinations() {
+      const q = (document.getElementById('co-dest-search')?.value || '').trim();
+      const box = document.getElementById('co-dest-results');
+      if (!box) return;
+      if (q.length < 3) {
+        box.classList.add('hidden');
+        return;
+      }
+      const normKey = q.toLowerCase();
+      if (coDestClientCache.has(normKey)) {
+        renderCheckoutDestOptions(coDestClientCache.get(normKey));
+        return;
+      }
+      box.innerHTML = '<div class="p-2.5 text-slate-400">Mencari wilayah...</div>';
+      box.classList.remove('hidden');
+      try {
+        const res = await apiRequest(`/shipping/destinations?search=${encodeURIComponent(q)}&limit=8`);
+        const list = res.data || [];
+        coDestClientCache.set(normKey, list);
+        renderCheckoutDestOptions(list);
+      } catch (err) {
+        box.innerHTML = `<div class="p-2.5 text-rose-500">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderCheckoutDestOptions(list) {
+      const box = document.getElementById('co-dest-results');
+      if (!box) return;
+      if (!list.length) {
+        box.innerHTML = '<div class="p-2.5 text-slate-400">Wilayah tidak ditemukan.</div>';
+        box.classList.remove('hidden');
+        return;
+      }
+      box.innerHTML = list.map(d => `
+        <button type="button" data-pick-co-dest="${d.id}" data-label="${escapeHtml(d.label)}" data-city="${escapeHtml(d.district_name || d.city_name || '')}"
+          class="w-full text-left px-3 py-2 hover:bg-teal-50 dark:hover:bg-teal-950 transition">
+          ${escapeHtml(d.label)}
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
     }
 
     function normalizeCityName(city) {
@@ -527,6 +775,11 @@
           badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300';
         }
       }
+      const savedCodEl = document.getElementById('co-saved-cod-inline');
+      if (savedCodEl && badge) {
+        savedCodEl.textContent = badge.textContent;
+        savedCodEl.className = badge.className;
+      }
 
       if (codOption) {
         codOption.disabled = !isSameCity;
@@ -534,7 +787,8 @@
           ? 'COD Ketemuan Lokal (Gratis)'
           : `COD Ketemuan Lokal (Hanya untuk kota ${sellerCities.join(', ') || 'toko'})`;
         if (!isSameCity && shippingSelect.value === '0') {
-          shippingSelect.value = '12000';
+          const nextNonCod = Array.from(shippingSelect.options).findIndex(o => Number(o.value) > 0);
+          if (nextNonCod >= 0) shippingSelect.selectedIndex = nextNonCod;
         }
       }
 
@@ -564,20 +818,20 @@
         ? (platformSettings.escrowEwalletNumber || '081234567890')
         : (platformSettings.escrowBankNumber || '8801081234567890');
       const holder = targetType === 'E-Wallet'
-        ? (platformSettings.escrowEwalletHolder || 'ReUse Market Indonesia (Rekber)')
-        : (platformSettings.escrowBankHolder || 'ReUse Market Indonesia (Rekber)');
+        ? (platformSettings.escrowEwalletHolder || 'ReUse Market Indonesia')
+        : (platformSettings.escrowBankHolder || 'ReUse Market Indonesia');
 
       return `
         <div class="space-y-2">
           <div class="text-[11px] font-bold text-teal-700 dark:text-teal-300 flex items-center gap-1.5">
             <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-            <span>Rekening Resmi Rekber (Admin ReUse Market)</span>
+            <span>Rekening Resmi ReUse Market</span>
           </div>
           <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${targetType === 'E-Wallet' ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' : 'bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300'}">${escapeHtml(targetType)} • ${escapeHtml(provider)}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">Rekber Aman</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">Terverifikasi Platform</span>
               </div>
               <div class="text-sm font-mono font-extrabold text-teal-700 dark:text-teal-300 mt-1">${escapeHtml(number)}</div>
               <div class="text-[11px] text-slate-500 dark:text-slate-400">a.n. ${escapeHtml(holder)}</div>
@@ -587,7 +841,7 @@
             </button>
           </div>
           <p class="text-[10px] text-slate-500 dark:text-slate-400">
-            Admin akan memverifikasi bukti transfermu, lalu meneruskan dana ke penjual setelah barang kamu terima.
+            Batas waktu transfer &amp; kirim bukti pembayaran <strong>24 jam</strong>. Admin akan memverifikasi transfermu dan meneruskan dana ke penjual setelah barang kamu terima.
           </p>
         </div>
       `;
@@ -626,7 +880,7 @@
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               </div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(p.seller)} • ${escapeHtml(p.city)} • Kondisi ${p.condition}%</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(p.seller)} • ${escapeHtml(p.city)} • Kondisi ${p.condition}% • Berat ${p.weightGram || 500} gr</div>
               <div class="flex items-center justify-between mt-2.5 gap-2">
                 <span class="text-xs sm:text-sm font-extrabold text-orange-600 dark:text-amber-400">${formatRp(p.price * item.qty)}</span>
                 <div class="flex items-center gap-1.5">
@@ -692,7 +946,7 @@
               Setelah klik <strong>Buat Pesanan Sekarang</strong>, QR Code QRIS dinamis sesuai nominal belanja akan langsung muncul untuk di-scan atau diunduh (berlaku 15 menit). Jika tidak dibayar hingga waktu habis, pesanan otomatis dibatalkan dan barang tetap tersedia.
             </p>
             <p class="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
-              Dana QRIS / Midtrans ditahan aman di saldo Rekber <strong>Midtrans Merchant</strong>, lalu dicairkan otomatis ke rekening penjual via <strong>Midtrans Iris</strong> saat kamu klik <strong>Konfirmasi Pesanan Diterima</strong>.
+              Dana QRIS / Midtrans ditampung aman oleh sistem pembayaran <strong>ReUse Market (Midtrans)</strong>, lalu dicairkan otomatis ke rekening penjual via <strong>Midtrans Iris</strong> saat kamu klik <strong>Konfirmasi Pesanan Diterima</strong>.
             </p>
           </div>
         `;
@@ -713,8 +967,17 @@
       return `${mm}:${ss}`;
     }
 
+    function formatHmsCountdown(seconds) {
+      const s = Math.max(0, Math.floor(seconds));
+      const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
     let coQrisTimer = null;
     let coQrisPollTimer = null;
+    let coTransferTimer = null;
 
     async function downloadQrisImageFile(orderCode) {
       const safeName = String(orderCode || 'REUSE').replace(/[^A-Za-z0-9_-]/g, '');
@@ -748,6 +1011,10 @@
         clearInterval(coQrisPollTimer);
         coQrisPollTimer = null;
       }
+      if (coTransferTimer) {
+        clearInterval(coTransferTimer);
+        coTransferTimer = null;
+      }
 
       const {
         idPesanan,
@@ -757,18 +1024,19 @@
         proofUploaded,
         isCod,
         isMidtrans,
+        qrisUrl,
         midtransError,
         midtransPaid,
         midtransExpired,
         approvalCode,
-        sellerStoreName,
         qrisExpiresAt,
         customerName,
-        customerPhone
+        customerPhone,
+        latitude,
+        longitude
       } = orderResult;
 
       if (isMidtrans) {
-        const storeUpper = (sellerStoreName || 'REUSE MART').toUpperCase();
         const totalDuration = 15 * 60;
         const expiresAt = qrisExpiresAt ? new Date(qrisExpiresAt).getTime() : (Date.now() + totalDuration * 1000);
         orderResult.qrisExpiresAt = expiresAt;
@@ -783,11 +1051,11 @@
                   <i data-lucide="qr-code" class="w-4 h-4 text-teal-300"></i>
                 </div>
                 <div>
-                  <div class="text-xs font-extrabold tracking-wide uppercase">${escapeHtml(storeUpper)} • QRIS</div>
+                  <div class="text-xs font-extrabold tracking-wide uppercase">REUSE MARKET • QRIS</div>
                   <div class="text-[10px] text-slate-400 font-mono">MIDTRANS CORE API • DINAMIS</div>
                 </div>
               </div>
-              <a href="index.html?orders=1" class="text-[11px] font-bold text-slate-300 hover:text-white transition">Tutup</a>
+              <a href="pesanan.html?order=${encodeURIComponent(orderCode)}" class="text-[11px] font-bold text-slate-300 hover:text-white transition">Tutup</a>
             </div>
 
             <!-- Body -->
@@ -849,6 +1117,17 @@
                     <i data-lucide="download" class="w-4 h-4"></i>
                     <span>Download QR (PNG)</span>
                   </button>
+                  <button id="btn-co-copy-qris-url" type="button"
+                    class="w-full py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs transition flex items-center justify-center gap-2">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Salin Link QR (untuk Simulator Midtrans)</span>
+                  </button>
+                  <a href="https://simulator.sandbox.midtrans.com/v2/qris/index" target="_blank" rel="noopener"
+                    class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-[11px] transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                    <span>Buka Simulator QRIS v2 Midtrans ↗</span>
+                  </a>
+                  <input id="co-qris-url-preview" type="text" readonly class="hidden w-full px-2.5 py-1.5 rounded-lg text-[10px] font-mono bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300" />
                   <button id="btn-check-midtrans-status" type="button"
                     class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition flex items-center justify-center gap-2">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -858,8 +1137,8 @@
               ` : ''}
 
               <div class="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <a href="index.html?orders=1" class="flex-1 py-2.5 rounded-xl bg-brand-gradient text-white text-center text-xs font-extrabold shadow hover:brightness-110 transition">
-                  Lihat Riwayat Pesanan
+                <a href="pesanan.html?order=${encodeURIComponent(orderCode)}" class="flex-1 py-2.5 rounded-xl bg-brand-gradient text-white text-center text-xs font-extrabold shadow hover:brightness-110 transition">
+                  Lihat Detail &amp; Lacak Pesanan
                 </a>
                 <a href="index.html" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-center text-xs font-bold transition">
                   Kembali Belanja
@@ -905,6 +1184,50 @@
           } finally {
             dlBtn.disabled = false;
             dlBtn.innerHTML = orig;
+            lucide.createIcons();
+          }
+        });
+
+        const copyUrlInput = document.getElementById('co-qris-url-preview');
+        if (copyUrlInput && orderResult.qrisUrl) {
+          copyUrlInput.value = orderResult.qrisUrl;
+          copyUrlInput.classList.remove('hidden');
+        }
+        document.getElementById('btn-co-copy-qris-url')?.addEventListener('click', async () => {
+          const copyBtn = document.getElementById('btn-co-copy-qris-url');
+          const orig = copyBtn.innerHTML;
+          copyBtn.disabled = true;
+          copyBtn.textContent = 'Mengambil Link QR...';
+          try {
+            let qrLink = orderResult.qrisUrl || '';
+            if (!qrLink) {
+              const qrRes = await apiRequest('/payment/midtrans/qris', {
+                method: 'POST',
+                body: {
+                  order_id: orderCode,
+                  gross_amount: finalTotal,
+                  customer_name: customerName || currentUser?.nama || 'Pembeli ReUse',
+                  customer_email: currentUser?.email || 'pembeli@reuse.id',
+                  customer_phone: customerPhone || ''
+                }
+              });
+              qrLink = qrRes.qris_url || '';
+              orderResult.qrisUrl = qrLink;
+            }
+            if (!qrLink) throw new Error('Link QRIS Midtrans belum tersedia.');
+            if (copyUrlInput) {
+              copyUrlInput.value = qrLink;
+              copyUrlInput.classList.remove('hidden');
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(qrLink).catch(() => {});
+            }
+            showToast('Link QR disalin! Buka Simulator v2 (/v2/qris/index) dan tempel ke "QR Code Image Url".');
+          } catch (err) {
+            showToast(err.message, 'error');
+          } finally {
+            copyBtn.disabled = false;
+            copyBtn.innerHTML = orig;
             lucide.createIcons();
           }
         });
@@ -981,11 +1304,24 @@
         return;
       }
 
+      const transferExpiresAtMs = (!isCod && !proofUploaded && !isMidtrans)
+        ? (qrisExpiresAt ? new Date(qrisExpiresAt).getTime() : (Date.now() + 24 * 60 * 60 * 1000))
+        : null;
+      const transferDeadlineStr = transferExpiresAtMs
+        ? new Date(transferExpiresAtMs).toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          })
+        : '';
+
       const statusBadge = isCod
         ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">Pesanan COD Diproses</span>'
         : (proofUploaded
-            ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Bukti Terkirim • Menunggu Verifikasi Admin Rekber</span>'
-            : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">Menunggu Bukti Transfer ke Rekber Admin</span>');
+            ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Bukti Terkirim • Menunggu Verifikasi Admin</span>'
+            : '<span id="co-transfer-status-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">Menunggu Pembayaran (Maks. 24 Jam)</span>');
 
       successEl.innerHTML = `
         <div class="text-center space-y-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -997,9 +1333,36 @@
           <div>${statusBadge}</div>
         </div>
 
+        ${!isCod && !proofUploaded && transferExpiresAtMs ? `
+          <div id="co-transfer-timer-box" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+            <div class="min-w-0 flex-1">
+              <div id="co-transfer-timer-title" class="text-xs font-extrabold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
+                <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
+                <span>Batas Waktu Pembayaran (24 Jam)</span>
+              </div>
+              <p class="text-[11px] text-amber-700/90 dark:text-amber-300/90 mt-0.5 leading-snug">
+                Selesaikan transfer &amp; unggah bukti sebelum <strong>${escapeHtml(transferDeadlineStr)} WIB</strong> agar tidak otomatis batal. Sebelum dibayar, barang tetap tampil tersedia di katalog.
+              </p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">Sisa Waktu</div>
+              <div id="co-transfer-countdown" class="text-base font-black font-mono text-rose-600 dark:text-rose-400">${formatHmsCountdown(Math.ceil((transferExpiresAtMs - Date.now()) / 1000))}</div>
+            </div>
+          </div>
+        ` : ''}
+
         <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2 text-xs sm:text-sm">
           <div class="flex justify-between"><span class="text-slate-500">Metode Pembayaran</span><strong>${escapeHtml(payment)}</strong></div>
           <div class="flex justify-between"><span class="text-slate-500">Total Pembayaran</span><strong class="text-orange-600 dark:text-amber-400 text-base">${formatRp(finalTotal)}</strong></div>
+          ${isValidLatLngPair(latitude, longitude) ? `
+            <div class="flex items-center justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
+              <span class="text-slate-500">Titik Pin Pengiriman</span>
+              <a href="https://www.google.com/maps?q=${encodeURIComponent(latitude + ',' + longitude)}" target="_blank" rel="noopener" class="font-bold text-teal-600 dark:text-teal-400 hover:underline inline-flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                <span>${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)} ↗</span>
+              </a>
+            </div>
+          ` : ''}
         </div>
 
         ${!isCod && !proofUploaded && idPesanan ? `
@@ -1017,14 +1380,40 @@
         ` : ''}
 
         <div class="flex flex-col sm:flex-row gap-3 pt-2">
-          <a href="index.html?orders=1" class="flex-1 py-3 rounded-xl bg-brand-gradient text-white text-center text-xs sm:text-sm font-extrabold shadow hover:brightness-110 transition">
-            Lihat Riwayat Pesanan
+          <a href="pesanan.html?order=${encodeURIComponent(orderCode)}" class="flex-1 py-3 rounded-xl bg-brand-gradient text-white text-center text-xs sm:text-sm font-extrabold shadow hover:brightness-110 transition">
+            Lihat Detail &amp; Lacak Pesanan
           </a>
           <a href="index.html" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-center text-xs sm:text-sm font-bold transition">
             Kembali Belanja
           </a>
         </div>
       `;
+
+      if (!isCod && !proofUploaded && transferExpiresAtMs && idPesanan) {
+        const updateTransferTick = async () => {
+          const remaining = Math.max(0, Math.ceil((transferExpiresAtMs - Date.now()) / 1000));
+          const cdEl = document.getElementById('co-transfer-countdown');
+          if (cdEl) cdEl.textContent = formatHmsCountdown(remaining);
+          if (remaining <= 0) {
+            if (coTransferTimer) {
+              clearInterval(coTransferTimer);
+              coTransferTimer = null;
+            }
+            await apiRequest(`/orders/${encodeURIComponent(idPesanan)}/expire`, { method: 'POST', body: {} }).catch(() => {});
+            const badge = document.getElementById('co-transfer-status-badge');
+            if (badge) badge.textContent = 'Waktu Pembayaran Habis • Dibatalkan';
+            const title = document.getElementById('co-transfer-timer-title');
+            if (title) title.textContent = 'Batas Waktu Pembayaran Habis';
+            const btn = document.getElementById('btn-post-co-proof');
+            if (btn) {
+              btn.disabled = true;
+              btn.textContent = 'Pesanan Kedaluwarsa';
+            }
+          }
+        };
+        updateTransferTick();
+        coTransferTimer = setInterval(updateTransferTick, 1000);
+      }
 
       document.getElementById('post-co-proof-form')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
@@ -1042,8 +1431,8 @@
           const note = document.getElementById('post-co-proof-note')?.value?.trim();
           if (note) fd.append('catatan_pembayaran', note);
           await apiRequest(`/orders/${idPesanan}/payment-proof`, { method: 'POST', formData: fd });
-          pushLocalNotification('Bukti Pembayaran Terkirim', `Bukti untuk pesanan ${orderCode} menunggu verifikasi Admin Rekber.`, 'receipt');
-          showToast('Bukti pembayaran berhasil dikirim untuk diverifikasi Admin Rekber!');
+          pushLocalNotification('Bukti Pembayaran Terkirim', `Bukti untuk pesanan ${orderCode} menunggu verifikasi Admin ReUse Market.`, 'receipt');
+          showToast('Bukti pembayaran berhasil dikirim untuk diverifikasi Admin ReUse Market!');
           showCheckoutSuccess({ idPesanan, orderCode, finalTotal, payment, proofUploaded: true, isCod: false });
         } catch (err) {
           showToast('Gagal mengunggah bukti: ' + err.message, 'error');
@@ -1066,11 +1455,20 @@
       }
 
       try {
-        const [prodRes, dbCartRes, settingsRes] = await Promise.all([
+        const [prodRes, dbCartRes, settingsRes, meRes] = await Promise.all([
           apiRequest('/products'),
           currentUser.id_pengguna ? apiRequest(`/cart?id_pengguna=${currentUser.id_pengguna}`).catch(() => null) : null,
-          apiRequest('/settings').catch(() => null)
+          apiRequest('/settings').catch(() => null),
+          currentUser.token
+            ? apiRequest('/auth/me').catch(() => null)
+            : (currentUser.id_pengguna ? apiRequest(`/users/${currentUser.id_pengguna}`).catch(() => null) : null)
         ]);
+
+        if (meRes && (meRes.user || meRes.data)) {
+          const freshUser = meRes.user || meRes.data;
+          currentUser = { ...currentUser, ...freshUser };
+          try { localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser)); } catch (e) {}
+        }
 
         if (settingsRes?.data) {
           platformSettings = { ...platformSettings, ...settingsRes.data };
@@ -1086,8 +1484,7 @@
               productsMap.set(String(cp.id), {
                 ...cp,
                 id: String(cp.id),
-                image: resolveImageUrl(cp.image, cp.category),
-                payoutAccounts: cp.sellerPayoutAccounts || (cp.sellerPayout ? [cp.sellerPayout] : [])
+                image: resolveImageUrl(cp.image, cp.category)
               });
             }
           });
@@ -1142,20 +1539,488 @@
           .filter(i => Boolean(i.product));
       }
 
-      // Pre-fill profile inputs
+      // Pre-fill profile inputs dari DB (pengguna) + fallback profil lokal
       let savedProfile = {};
       try { savedProfile = (JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}'))[currentUser.email] || {}; } catch (e) {}
-      document.getElementById('co-name').value = currentUser.nama || savedProfile.name || currentUser.name || '';
-      document.getElementById('co-phone').value = currentUser.no_hp || savedProfile.phone || '';
-      document.getElementById('co-city').value = currentUser.kota || savedProfile.city || 'Purwokerto';
-      document.getElementById('co-address').value = currentUser.alamat || savedProfile.address || '';
+
+      const initName = (savedProfile.name || currentUser.nama || currentUser.name || '').trim();
+      const initPhone = (currentUser.no_hp || savedProfile.phone || '').trim();
+      const initCity = (currentUser.kota || savedProfile.city || 'Purwokerto').trim();
+      const initAddress = (currentUser.alamat || savedProfile.address || '').trim();
+      const hasDbPin = isValidLatLngPair(currentUser.latitude, currentUser.longitude);
+      const hasSavedPin = isValidLatLngPair(savedProfile.lat, savedProfile.lng);
+      const initLat = hasDbPin ? Number(currentUser.latitude) : (hasSavedPin ? Number(savedProfile.lat) : null);
+      const initLng = hasDbPin ? Number(currentUser.longitude) : (hasSavedPin ? Number(savedProfile.lng) : null);
+      const initMapLabel = hasDbPin || hasSavedPin ? (currentUser.lokasi_peta || savedProfile.mapLabel || '').trim() : '';
+      const initDestId = Number(currentUser.destination_id || savedProfile.destId || 0) || null;
+      const initDestLabel = (currentUser.destination_label || savedProfile.destLabel || '').trim();
+
+      document.getElementById('co-name').value = initName;
+      document.getElementById('co-phone').value = initPhone;
+      document.getElementById('co-city').value = initCity;
+      document.getElementById('co-address').value = initAddress;
+      if (initLat !== null && initLng !== null) {
+        document.getElementById('co-lat').value = initLat.toFixed(6);
+        document.getElementById('co-lng').value = initLng.toFixed(6);
+        document.getElementById('co-map-label').value = initMapLabel;
+      }
+      if (initDestId && initDestId > 0) {
+        document.getElementById('co-dest-id').value = String(initDestId);
+        document.getElementById('co-dest-search').value = initDestLabel;
+        const destSel = document.getElementById('co-dest-selected');
+        if (destSel && initDestLabel) {
+          destSel.textContent = `✓ Wilayah tersimpan: ${initDestLabel}`;
+          destSel.classList.remove('hidden');
+        }
+      }
 
       renderCheckoutUI();
+      initCheckoutMap({
+        lat: initLat,
+        lng: initLng,
+        mapLabel: initMapLabel,
+        city: initCity
+      });
+      syncSavedAddressCard({ collapseIfComplete: true });
+      refreshShippingRates();
+    }
+
+    function isValidLatLngPair(lat, lng) {
+      if (lat === null || lat === undefined || lng === null || lng === undefined) return false;
+      if (String(lat).trim() === '' || String(lng).trim() === '') return false;
+      const a = Number(lat);
+      const b = Number(lng);
+      return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(Math.abs(a) < 0.0001 && Math.abs(b) < 0.0001);
+    }
+
+    let isAddressEditorOpen = true;
+
+    function getCurrentAddressFormState() {
+      const name = (document.getElementById('co-name')?.value || '').trim();
+      const phone = (document.getElementById('co-phone')?.value || '').trim();
+      const city = (document.getElementById('co-city')?.value || '').trim();
+      const address = (document.getElementById('co-address')?.value || '').trim();
+      const latRaw = (document.getElementById('co-lat')?.value || '').trim();
+      const lngRaw = (document.getElementById('co-lng')?.value || '').trim();
+      const validPin = isValidLatLngPair(latRaw, lngRaw);
+      const latitude = validPin ? Number(latRaw) : null;
+      const longitude = validPin ? Number(lngRaw) : null;
+      const mapLabel = (document.getElementById('co-map-label')?.value || '').trim();
+      const destIdNum = parseInt(document.getElementById('co-dest-id')?.value || '0', 10);
+      const destinationId = destIdNum > 0 ? destIdNum : null;
+      const destinationLabel = destinationId ? (document.getElementById('co-dest-search')?.value || '').trim() : '';
+      const hasComplete = name.length >= 2 && phone.length >= 6 && city.length >= 2 && address.length >= 5;
+      return {
+        name,
+        phone,
+        city,
+        address,
+        latitude,
+        longitude,
+        mapLabel,
+        destinationId,
+        destinationLabel,
+        hasComplete
+      };
+    }
+
+    function setAddressEditorVisible(open) {
+      isAddressEditorOpen = Boolean(open);
+      const editorWrap = document.getElementById('co-address-editor-wrap');
+      const cardEl = document.getElementById('co-saved-address-card');
+      const toggleBtn = document.getElementById('btn-toggle-address-editor');
+      const state = getCurrentAddressFormState();
+
+      if (editorWrap) editorWrap.classList.toggle('hidden', !isAddressEditorOpen && state.hasComplete);
+      if (cardEl) cardEl.classList.toggle('hidden', !state.hasComplete || isAddressEditorOpen);
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('hidden', !state.hasComplete);
+        toggleBtn.innerHTML = isAddressEditorOpen
+          ? '<i data-lucide="chevron-up" class="w-3.5 h-3.5"></i><span>Tutup Editor</span>'
+          : '<i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Ubah Alamat / Peta</span>';
+      }
+      if (isAddressEditorOpen && checkoutMap) {
+        setTimeout(() => checkoutMap.invalidateSize(), 150);
+      }
+      lucide.createIcons();
+    }
+
+    function syncSavedAddressCard({ collapseIfComplete = false } = {}) {
+      const s = getCurrentAddressFormState();
+      if (s.hasComplete) {
+        const recEl = document.getElementById('co-saved-recipient');
+        const txtEl = document.getElementById('co-saved-address-text');
+        const metaEl = document.getElementById('co-saved-meta-row');
+        if (recEl) recEl.innerHTML = `${escapeHtml(s.name)} <span class="font-normal text-slate-500 dark:text-slate-400">(${escapeHtml(s.phone)})</span>`;
+        if (txtEl) txtEl.textContent = `${s.address}${s.city ? ' • ' + s.city : ''}`;
+        if (metaEl) {
+          const bits = [];
+          if (s.destinationLabel) {
+            bits.push(`<span class="inline-flex items-center gap-1"><i data-lucide="truck" class="w-3 h-3 text-teal-600"></i> ${escapeHtml(s.destinationLabel)}</span>`);
+          }
+          if (s.latitude !== null && s.longitude !== null) {
+            const gmaps = `https://www.google.com/maps?q=${encodeURIComponent(s.latitude + ',' + s.longitude)}`;
+            bits.push(`<a href="${gmaps}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-bold text-teal-600 dark:text-teal-400 hover:underline"><i data-lucide="map-pin" class="w-3 h-3"></i><span>Pin Peta (${s.latitude.toFixed(5)}, ${s.longitude.toFixed(5)}) ↗</span></a>`);
+          }
+          metaEl.innerHTML = bits.join('');
+        }
+      }
+      evaluateCodAvailability();
+      if (collapseIfComplete) {
+        setAddressEditorVisible(!s.hasComplete);
+      } else {
+        setAddressEditorVisible(isAddressEditorOpen);
+      }
+    }
+
+    async function persistBuyerShippingAddressToStorageAndDB(s) {
+      try {
+        const profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}');
+        profiles[currentUser.email] = {
+          ...(profiles[currentUser.email] || {}),
+          name: s.name,
+          phone: s.phone,
+          city: s.city,
+          address: s.address,
+          lat: s.latitude,
+          lng: s.longitude,
+          mapLabel: s.mapLabel,
+          destId: s.destinationId,
+          destLabel: s.destinationLabel
+        };
+        localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+      } catch (e) {}
+
+      if (currentUser?.id_pengguna) {
+        const res = await apiRequest(`/users/${currentUser.id_pengguna}/shipping-address`, {
+          method: 'PUT',
+          body: {
+            no_hp: s.phone,
+            kota: s.city,
+            alamat: s.address,
+            latitude: s.latitude,
+            longitude: s.longitude,
+            lokasi_peta: s.mapLabel || null,
+            destination_id: s.destinationId,
+            destination_label: s.destinationLabel || null
+          }
+        });
+        if (res?.data) {
+          currentUser = { ...currentUser, ...res.data };
+          try { localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser)); } catch (e) {}
+        }
+      }
+    }
+
+    // ==================== INTERACTIVE LEAFLET MAP PICKER ====================
+    let checkoutMap = null;
+    let checkoutMarker = null;
+    let coMapGeocodeTimer = null;
+
+    const CITY_COORD_SEEDS = {
+      purwokerto: [-7.4243, 109.2396],
+      banyumas: [-7.4500, 109.2800],
+      bandung: [-6.9175, 107.6191],
+      jakarta: [-6.2088, 106.8456],
+      yogyakarta: [-7.7956, 110.3695],
+      semarang: [-6.9667, 110.4167],
+      surabaya: [-7.2575, 112.7521],
+      solo: [-7.5755, 110.8243],
+      malang: [-7.9666, 112.6326]
+    };
+
+    function getDefaultCoordsForCity(cityName) {
+      const norm = normalizeCityName(cityName);
+      for (const [k, coords] of Object.entries(CITY_COORD_SEEDS)) {
+        if (norm.includes(k)) return coords;
+      }
+      return [-7.4243, 109.2396];
+    }
+
+    function updateMapStatusBox(lat, lng, extraText = '') {
+      const statusEl = document.getElementById('co-map-status');
+      if (!statusEl) return;
+      if (lat == null || lng == null) {
+        statusEl.innerHTML = '<span>Klik peta atau geser marker untuk menentukan titik pengiriman akurat.</span>';
+        return;
+      }
+      const coordStr = `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
+      const gmapsUrl = `https://www.google.com/maps?q=${encodeURIComponent(lat + ',' + lng)}`;
+      statusEl.innerHTML = `
+        <span class="text-emerald-700 dark:text-emerald-300 font-semibold">
+          ✓ Pin Aktif: <span class="font-mono">${coordStr}</span>${extraText ? ' • ' + escapeHtml(extraText) : ''}
+        </span>
+        <a href="${gmapsUrl}" target="_blank" rel="noopener" class="font-bold text-teal-600 dark:text-teal-400 hover:underline inline-flex items-center gap-1 shrink-0">
+          <span>Buka Google Maps ↗</span>
+        </a>
+      `;
+    }
+
+    async function applyReverseGeocodeToForm(lat, lng, { fillAddress = true } = {}) {
+      document.getElementById('co-lat').value = Number(lat).toFixed(6);
+      document.getElementById('co-lng').value = Number(lng).toFixed(6);
+      updateMapStatusBox(lat, lng, 'Mengambil alamat...');
+
+      try {
+        const res = await apiRequest(`/shipping/geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`);
+        const geo = res.data;
+        if (!geo) {
+          updateMapStatusBox(lat, lng);
+          return;
+        }
+
+        if (geo.map_label || geo.formatted_address) {
+          document.getElementById('co-map-label').value = (geo.formatted_address || geo.display_name || '').slice(0, 250);
+        }
+
+        const cityInput = document.getElementById('co-city');
+        if (cityInput && geo.city) {
+          cityInput.value = geo.city;
+        }
+
+        const addrInput = document.getElementById('co-address');
+        if (fillAddress && addrInput && geo.formatted_address) {
+          addrInput.value = geo.formatted_address;
+        }
+
+        const dest = geo.rajaongkir_destination;
+        const destIdEl = document.getElementById('co-dest-id');
+        const destSearchEl = document.getElementById('co-dest-search');
+        const destSelEl = document.getElementById('co-dest-selected');
+        if (dest && dest.id) {
+          if (destIdEl) destIdEl.value = dest.id;
+          if (destSearchEl) destSearchEl.value = dest.label || '';
+          if (destSelEl) {
+            destSelEl.textContent = `✓ Wilayah RajaOngkir otomatis: ${dest.label}`;
+            destSelEl.classList.remove('hidden');
+          }
+          document.getElementById('co-dest-results')?.classList.add('hidden');
+        } else {
+          if (destIdEl) destIdEl.value = '';
+          if (destSelEl) destSelEl.classList.add('hidden');
+        }
+
+        const summaryPart = [geo.district || geo.subdistrict, geo.city, geo.postcode].filter(Boolean).join(', ');
+        updateMapStatusBox(lat, lng, summaryPart || 'Alamat ditemukan');
+        refreshShippingRates(true);
+      } catch (err) {
+        updateMapStatusBox(lat, lng, 'Pin disimpan (lengkapi alamat manual bila perlu)');
+      }
+    }
+
+    function setCheckoutMapPin(lat, lng, { zoom = 16, runGeocode = true, fillAddress = true } = {}) {
+      const fLat = Number(lat);
+      const fLng = Number(lng);
+      if (!Number.isFinite(fLat) || !Number.isFinite(fLng)) return;
+      document.getElementById('co-lat').value = fLat.toFixed(6);
+      document.getElementById('co-lng').value = fLng.toFixed(6);
+
+      if (checkoutMarker && checkoutMap) {
+        checkoutMarker.setLatLng([fLat, fLng]);
+        checkoutMap.setView([fLat, fLng], Math.max(checkoutMap.getZoom() || 13, zoom), { animate: true });
+      }
+      if (runGeocode) {
+        if (coMapGeocodeTimer) clearTimeout(coMapGeocodeTimer);
+        coMapGeocodeTimer = setTimeout(() => {
+          applyReverseGeocodeToForm(fLat, fLng, { fillAddress });
+        }, 250);
+      } else {
+        updateMapStatusBox(fLat, fLng, document.getElementById('co-map-label').value || '');
+      }
+    }
+
+    function initCheckoutMap(savedProfile = {}) {
+      const mapEl = document.getElementById('co-map');
+      if (!mapEl) return;
+      if (typeof window.L === 'undefined') {
+        mapEl.innerHTML = '<div class="h-full flex items-center justify-center p-4 text-xs text-slate-500 text-center">Peta belum termuat. Kamu tetap bisa mengisi alamat &amp; kota secara manual di bawah.</div>';
+        return;
+      }
+      if (checkoutMap) {
+        setTimeout(() => checkoutMap.invalidateSize(), 150);
+        return;
+      }
+
+      const hasSavedCoords = isValidLatLngPair(savedProfile.lat, savedProfile.lng);
+      const initialCoords = hasSavedCoords
+        ? [Number(savedProfile.lat), Number(savedProfile.lng)]
+        : getDefaultCoordsForCity(document.getElementById('co-city')?.value || 'Purwokerto');
+
+      if (hasSavedCoords) {
+        document.getElementById('co-lat').value = Number(savedProfile.lat).toFixed(6);
+        document.getElementById('co-lng').value = Number(savedProfile.lng).toFixed(6);
+        document.getElementById('co-map-label').value = savedProfile.mapLabel || '';
+        updateMapStatusBox(savedProfile.lat, savedProfile.lng, savedProfile.mapLabel || 'Lokasi tersimpan');
+      }
+
+      checkoutMap = L.map(mapEl, { zoomControl: true }).setView(initialCoords, hasSavedCoords ? 16 : 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(checkoutMap);
+
+      const svgPinIcon = L.divIcon({
+        className: 'reuse-map-pin-icon',
+        html: `<div style="width:34px;height:42px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
+          <svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 0C7.163 0 0 7.163 0 16c0 11.2 14.35 22.86 14.96 23.35a1.65 1.65 0 0 0 2.08 0C17.65 38.86 32 27.2 32 16 32 7.163 24.837 0 16 0Z" fill="#0d9488"/>
+            <circle cx="16" cy="15.5" r="6" fill="#ffffff"/>
+          </svg>
+        </div>`,
+        iconSize: [34, 42],
+        iconAnchor: [17, 40]
+      });
+
+      checkoutMarker = L.marker(initialCoords, { draggable: true, icon: svgPinIcon }).addTo(checkoutMap);
+      checkoutMarker.on('dragend', () => {
+        const pos = checkoutMarker.getLatLng();
+        setCheckoutMapPin(pos.lat, pos.lng, { zoom: checkoutMap.getZoom(), runGeocode: true, fillAddress: true });
+      });
+
+      checkoutMap.on('click', (ev) => {
+        setCheckoutMapPin(ev.latlng.lat, ev.latlng.lng, { zoom: Math.max(15, checkoutMap.getZoom()), runGeocode: true, fillAddress: true });
+      });
+
+      setTimeout(() => checkoutMap?.invalidateSize(), 200);
+    }
+
+    async function searchMapAddressSuggestions() {
+      const q = (document.getElementById('co-map-search')?.value || '').trim();
+      const box = document.getElementById('co-map-search-results');
+      if (!box) return;
+      if (q.length < 3) {
+        showToast('Ketik minimal 3 huruf nama jalan / lokasi untuk mencari di peta.', 'warn');
+        return;
+      }
+      box.innerHTML = '<div class="p-2.5 text-slate-400">Mencari titik peta...</div>';
+      box.classList.remove('hidden');
+      try {
+        const res = await apiRequest(`/shipping/geocode-search?q=${encodeURIComponent(q)}&limit=6`);
+        const list = res.data || [];
+        if (!list.length) {
+          box.innerHTML = '<div class="p-2.5 text-slate-400">Lokasi tidak ditemukan. Coba kata kunci nama jalan atau kota.</div>';
+          return;
+        }
+        box.innerHTML = list.map((loc) => `
+          <button type="button" data-pick-map-lat="${loc.lat}" data-pick-map-lon="${loc.lon}" data-pick-map-label="${escapeHtml(loc.short_label || loc.display_name)}"
+            class="w-full text-left px-3 py-2 hover:bg-teal-50 dark:hover:bg-teal-950 transition space-y-0.5">
+            <div class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(loc.short_label || loc.display_name)}</div>
+            <div class="text-[10px] text-slate-400 font-mono">${Number(loc.lat).toFixed(5)}, ${Number(loc.lon).toFixed(5)}</div>
+          </button>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = `<div class="p-2.5 text-rose-500">${escapeHtml(err.message)}</div>`;
+      }
     }
 
     // Event bindings
     document.getElementById('btn-co-theme').addEventListener('click', () => {
       applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    });
+
+    document.getElementById('btn-toggle-address-editor')?.addEventListener('click', () => {
+      if (isAddressEditorOpen) {
+        isAddressEditorOpen = false;
+        syncSavedAddressCard({ collapseIfComplete: false });
+      } else {
+        setAddressEditorVisible(true);
+      }
+    });
+
+    document.getElementById('btn-save-address-card')?.addEventListener('click', async () => {
+      const s = getCurrentAddressFormState();
+      if (!s.name || s.name.length < 2) {
+        showToast('Isi nama penerima minimal 2 huruf.', 'warn');
+        document.getElementById('co-name')?.focus();
+        return;
+      }
+      if (!s.phone || s.phone.length < 6) {
+        showToast('Isi nomor WhatsApp penerima yang aktif.', 'warn');
+        document.getElementById('co-phone')?.focus();
+        return;
+      }
+      if (!s.city || s.city.length < 2) {
+        showToast('Isi kota / kabupaten tujuan pengiriman.', 'warn');
+        document.getElementById('co-city')?.focus();
+        return;
+      }
+      if (!s.address || s.address.length < 5) {
+        showToast('Isi alamat lengkap pengiriman terlebih dahulu.', 'warn');
+        document.getElementById('co-address')?.focus();
+        return;
+      }
+
+      const saveBtn = document.getElementById('btn-save-address-card');
+      const orig = saveBtn.innerHTML;
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+      try {
+        await persistBuyerShippingAddressToStorageAndDB(s);
+        syncSavedAddressCard({ collapseIfComplete: true });
+        refreshShippingRates(true);
+        showToast('Alamat pengiriman disimpan! Pembelian berikutnya tidak perlu isi ulang.');
+      } catch (err) {
+        showToast('Gagal menyimpan ke server, tersimpan di browser: ' + err.message, 'warn');
+        syncSavedAddressCard({ collapseIfComplete: true });
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = orig;
+        lucide.createIcons();
+      }
+    });
+
+    document.getElementById('checkout-form')?.addEventListener('invalid', () => {
+      if (!isAddressEditorOpen) {
+        setAddressEditorVisible(true);
+      }
+    }, true);
+
+    document.getElementById('btn-co-use-gps')?.addEventListener('click', () => {
+      const gpsBtn = document.getElementById('btn-co-use-gps');
+      if (!navigator.geolocation) {
+        showToast('Browser ini tidak mendukung fitur lokasi GPS.', 'warn');
+        return;
+      }
+      const origHtml = gpsBtn.innerHTML;
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = 'Mendeteksi lokasi...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsBtn.disabled = false;
+          gpsBtn.innerHTML = origHtml;
+          lucide.createIcons();
+          setCheckoutMapPin(pos.coords.latitude, pos.coords.longitude, { zoom: 17, runGeocode: true, fillAddress: true });
+          showToast('Titik lokasi GPS ditemukan! Alamat & ongkir sedang disinkronkan.');
+        },
+        (err) => {
+          gpsBtn.disabled = false;
+          gpsBtn.innerHTML = origHtml;
+          lucide.createIcons();
+          const msg = err.code === 1
+            ? 'Izin akses lokasi ditolak browser. Kamu tetap bisa klik langsung di peta atau cari lokasi.'
+            : 'Lokasi GPS tidak tersedia saat ini. Klik langsung di peta untuk menaruh pin.';
+          showToast(msg, 'warn');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    });
+
+    document.getElementById('btn-co-map-search')?.addEventListener('click', searchMapAddressSuggestions);
+    document.getElementById('co-map-search')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        searchMapAddressSuggestions();
+      }
+    });
+    document.getElementById('co-map-search-results')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-map-lat]');
+      if (!btn) return;
+      const lat = Number(btn.dataset.pickMapLat);
+      const lon = Number(btn.dataset.pickMapLon);
+      const label = btn.dataset.pickMapLabel || '';
+      document.getElementById('co-map-search').value = label;
+      document.getElementById('co-map-search-results').classList.add('hidden');
+      setCheckoutMapPin(lat, lon, { zoom: 16, runGeocode: true, fillAddress: true });
     });
 
     document.getElementById('co-items-list').addEventListener('click', (e) => {
@@ -1172,6 +2037,7 @@
           else if (incBtn) selectedItems[sIdx].qty = Number(selectedItems[sIdx].qty || 1) + 1;
           else if (remBtn) selectedItems.splice(sIdx, 1);
           renderCheckoutUI();
+          scheduleShippingRatesRefresh();
           return;
         }
         const idx = allCart.findIndex(i => String(i.productId) === String(targetId));
@@ -1191,6 +2057,7 @@
           .map(i => ({ ...i, product: productsMap.get(String(i.productId)) }))
           .filter(i => Boolean(i.product));
         renderCheckoutUI();
+        scheduleShippingRatesRefresh();
       }
     });
 
@@ -1205,10 +2072,61 @@
       }
     });
 
-    document.getElementById('co-city').addEventListener('input', updateTotalsAndPaymentUI);
+    document.getElementById('co-city').addEventListener('input', () => {
+      document.getElementById('co-dest-id').value = '';
+      document.getElementById('co-dest-selected')?.classList.add('hidden');
+      document.getElementById('co-lat').value = '';
+      document.getElementById('co-lng').value = '';
+      document.getElementById('co-map-label').value = '';
+      updateMapStatusBox(null, null);
+      updateTotalsAndPaymentUI();
+      scheduleShippingRatesRefresh();
+    });
+    document.getElementById('btn-co-search-dest')?.addEventListener('click', searchCheckoutDestinations);
+    document.getElementById('co-dest-search')?.addEventListener('input', () => {
+      document.getElementById('co-dest-id').value = '';
+      if (coDestDebounce) clearTimeout(coDestDebounce);
+      const val = document.getElementById('co-dest-search').value.trim();
+      if (val.length < 3) {
+        document.getElementById('co-dest-results')?.classList.add('hidden');
+        return;
+      }
+      coDestDebounce = setTimeout(searchCheckoutDestinations, 650);
+    });
+    document.getElementById('co-dest-results')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-co-dest]');
+      if (!btn) return;
+      const id = btn.dataset.pickCoDest;
+      const label = btn.dataset.label;
+      const city = btn.dataset.city;
+      document.getElementById('co-dest-id').value = id;
+      document.getElementById('co-dest-search').value = label;
+      if (city) {
+        const curCity = document.getElementById('co-city').value.trim();
+        if (!curCity) document.getElementById('co-city').value = city;
+      }
+      const selEl = document.getElementById('co-dest-selected');
+      if (selEl) {
+        selEl.textContent = `✓ Tujuan aktif: ${label}`;
+        selEl.classList.remove('hidden');
+      }
+      document.getElementById('co-dest-results').classList.add('hidden');
+      refreshShippingRates(true);
+    });
     document.getElementById('co-shipping').addEventListener('change', updateTotalsAndPaymentUI);
     document.querySelectorAll('input[name="co-payment"]').forEach(r => {
-      r.addEventListener('change', updateTotalsAndPaymentUI);
+      r.addEventListener('change', () => {
+        const shipSel = document.getElementById('co-shipping');
+        if (shipSel && shipSel.options.length) {
+          if (r.value === 'Bayar di Tempat (COD)' && !shipSel.options[0].disabled && Number(shipSel.options[0].value) === 0) {
+            shipSel.selectedIndex = 0;
+          } else if (r.value !== 'Bayar di Tempat (COD)' && Number(shipSel.value) === 0) {
+            const firstNonCod = Array.from(shipSel.options).findIndex(o => Number(o.value) > 0);
+            if (firstNonCod >= 0) shipSel.selectedIndex = firstNonCod;
+          }
+        }
+        updateTotalsAndPaymentUI();
+      });
     });
 
     const coProofInput = document.getElementById('co-proof-file');
@@ -1247,10 +2165,21 @@
       const phone = document.getElementById('co-phone').value.trim();
       const buyerCity = document.getElementById('co-city').value.trim();
       const address = document.getElementById('co-address').value.trim();
+      const destIdVal = parseInt(document.getElementById('co-dest-id')?.value || '0', 10);
+      const destinationId = destIdVal > 0 ? destIdVal : null;
+      const destinationLabel = destinationId ? (document.getElementById('co-dest-search')?.value || '').trim() : null;
+      const latVal = document.getElementById('co-lat')?.value?.trim();
+      const lngVal = document.getElementById('co-lng')?.value?.trim();
+      const hasPin = isValidLatLngPair(latVal, lngVal);
+      const latitude = hasPin ? Number(latVal) : null;
+      const longitude = hasPin ? Number(lngVal) : null;
+      const mapLabel = (document.getElementById('co-map-label')?.value || '').trim();
       const isCodValid = evaluateCodAvailability();
       const shippingSelect = document.getElementById('co-shipping');
+      const selectedShipOpt = shippingSelect.options[shippingSelect.selectedIndex];
       const shipping = Number(shippingSelect.value || 0);
-      const shippingLabel = shippingSelect.options[shippingSelect.selectedIndex].text;
+      const shippingLabel = selectedShipOpt ? selectedShipOpt.text : 'Pengiriman ReUse';
+      const shippingCourier = selectedShipOpt?.dataset?.courier || '';
       const payment = document.querySelector('input[name="co-payment"]:checked')?.value || 'Transfer Bank';
       const isCod = payment === 'Bayar di Tempat (COD)';
       const isMidtrans = payment.toLowerCase().includes('midtrans');
@@ -1263,10 +2192,6 @@
       const proofNote = document.getElementById('co-proof-note').value.trim();
 
       const subtotal = selectedItems.reduce((s, it) => s + it.product.price * it.qty, 0);
-      const primaryProd = selectedItems[0]?.product;
-      const sellerStoreName = primaryProd?.seller || 'REUSE MART';
-      const primaryAcc = primaryProd?.payoutAccounts?.[0];
-      const sellerAccountNo = primaryAcc?.nomor_rekening || '7397658605';
       const serviceFee = isCod ? 0 : Math.max(0, Number(platformSettings.buyerServiceFee || 0));
       const finalTotal = Math.max(0, subtotal + shipping + serviceFee);
 
@@ -1281,6 +2206,7 @@
         let idPesanan = null;
         let proofUploaded = false;
         let midtransUrl = '';
+        let qrisUrl = '';
         let midtransError = '';
         let qrisExpiresAt = null;
 
@@ -1292,8 +2218,14 @@
               nama_penerima: name,
               no_hp: phone,
               kota_pembeli: buyerCity,
+              latitude,
+              longitude,
+              lokasi_peta: mapLabel || null,
+              destination_id: destinationId,
+              destination_label: destinationLabel,
               alamat: address,
               opsi_pengiriman: shippingLabel,
+              kurir: shippingCourier,
               metode_pembayaran: payment,
               kode_voucher: '',
               ongkos_kirim: shipping,
@@ -1320,6 +2252,7 @@
                 }
               });
               qrisExpiresAt = qrRes.qris_expires_at || qrisExpiresAt;
+              qrisUrl = qrRes.qris_url || '';
             } catch (mtErr) {
               midtransError = mtErr.message || 'Gagal generate QRIS Midtrans.';
             }
@@ -1366,11 +2299,34 @@
         }
         saveLocalCart();
 
-        // Simpan alamat pengiriman ke profil lokal
+        // Simpan alamat pengiriman & koordinat ke profil lokal + session
         try {
           const profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}');
-          profiles[currentUser.email] = { ...(profiles[currentUser.email] || {}), name, phone, city: buyerCity, address };
+          profiles[currentUser.email] = {
+            ...(profiles[currentUser.email] || {}),
+            name,
+            phone,
+            city: buyerCity,
+            address,
+            lat: latitude,
+            lng: longitude,
+            mapLabel,
+            destId: destinationId,
+            destLabel: destinationLabel || ''
+          };
           localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+          currentUser = {
+            ...currentUser,
+            no_hp: phone,
+            kota: buyerCity,
+            alamat: address,
+            latitude,
+            longitude,
+            lokasi_peta: mapLabel || '',
+            destination_id: destinationId,
+            destination_label: destinationLabel || ''
+          };
+          localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
         } catch (err) {}
 
         pushLocalNotification(
@@ -1388,12 +2344,13 @@
           isCod,
           isMidtrans,
           midtransUrl,
+          qrisUrl,
           midtransError,
           qrisExpiresAt,
-          sellerStoreName,
-          sellerAccountNo,
           customerName: name,
-          customerPhone: phone
+          customerPhone: phone,
+          latitude,
+          longitude
         });
       } catch (err) {
         showToast('Gagal membuat pesanan: ' + err.message, 'error');

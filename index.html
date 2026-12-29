@@ -5,6 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ReUse — Katalog Barang Bekas | by ReFind Collective</title>
+  <link rel="icon" type="image/png" href="assets/reuse_favicon.png" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" href="assets/reuse_favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -33,13 +36,14 @@
   <header class="sticky top-0 z-40 shadow-md">
     <!-- Bar Atas: Identitas Perusahaan & Toggle Mode -->
     <div class="bg-[#0b5e4b] dark:bg-[#052e27] text-white/95 text-xs border-b border-white/10">
-      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2">
-        <button id="btn-open-company-top" type="button"
+      <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-1.5 flex items-center justify-between gap-2">
+        <a id="link-refind-top" href="https://dhanz25.github.io/ReFind-Collective/" target="_blank" rel="noopener noreferrer"
+          title="Kunjungi Website ReFind Collective"
           class="inline-flex items-center gap-1.5 hover:text-amber-300 transition font-medium">
           <img src="assets/refind_logo_clean.png" alt="ReFind Collective"
             class="h-4 w-4 rounded-full bg-white p-0.5 object-contain" />
           <span>Produk dari <strong>ReFind Collective</strong></span>
-        </button>
+        </a>
 
         <button id="theme-toggle" type="button" aria-label="Ubah Mode Tampilan"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold transition border border-white/20">
@@ -52,7 +56,7 @@
 
     <!-- Bar Utama: Logo, Pencarian, Jual Barang, Notifikasi, Favorit, Akun & Keranjang -->
     <div class="bg-brand-gradient text-white">
-      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center gap-2 sm:gap-3.5">
+      <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-3 flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 sm:gap-3.5">
         <!-- Logo ReUse -->
         <button id="btn-brand-home" type="button" class="flex items-center gap-2.5 shrink-0 group text-left">
           <div class="bg-white rounded-xl p-1 shadow-sm group-hover:scale-105 transition-transform">
@@ -69,7 +73,7 @@
         </button>
 
         <!-- Pencarian -->
-        <div class="flex-1 min-w-0">
+        <div class="order-last w-full md:order-none md:flex-1 min-w-0">
           <form id="search-form"
             class="relative flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 shadow-inner ring-1 ring-white/30 focus-within:ring-2 focus-within:ring-amber-300 transition">
             <input id="search-input" type="text" placeholder="Cari kursi kayu, jaket denim, laptop bekas, kamera..."
@@ -85,7 +89,7 @@
               <span class="hidden sm:inline text-sm">Cari</span>
             </button>
           </form>
-          <div class="hidden md:flex items-center gap-2 mt-1.5 text-[11px] text-white/90 overflow-x-auto">
+          <div class="hidden md:flex items-center gap-2 mt-1.5 text-[11px] text-white/90 overflow-x-auto no-scrollbar">
             <span class="text-emerald-200 font-medium">Populer:</span>
             <button type="button" data-quick-search="Kursi" class="hover:text-amber-300 transition">Kursi Kayu</button>
             <button type="button" data-quick-search="Denim" class="hover:text-amber-300 transition">Jaket Denim</button>
@@ -116,7 +120,7 @@
             </button>
 
             <div id="notification-dropdown"
-              class="hidden absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#102029] text-slate-700 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden z-[75]">
+              class="hidden fixed top-[5.5rem] left-3 right-3 sm:absolute sm:top-full sm:left-auto sm:right-0 sm:mt-2 sm:w-96 rounded-2xl bg-white dark:bg-[#102029] text-slate-700 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden z-[75]">
               <div
                 class="px-4 py-3 bg-teal-50 dark:bg-[#18313d] border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
                 <div class="flex items-center gap-1.5">
@@ -134,7 +138,7 @@
           </div>
 
           <button id="btn-open-wishlist" type="button" aria-label="Favorit"
-            class="relative p-2 sm:p-2.5 rounded-xl bg-white/15 hover:bg-white/25 transition">
+            class="hidden sm:inline-flex relative p-2 sm:p-2.5 rounded-xl bg-white/15 hover:bg-white/25 transition">
             <i data-lucide="heart" class="w-5 h-5"></i>
             <span id="wishlist-badge"
               class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-900 text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
@@ -144,12 +148,12 @@
             <button id="btn-auth" type="button" aria-haspopup="true" aria-expanded="false"
               class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white text-teal-800 hover:bg-amber-100 font-bold text-xs sm:text-sm transition whitespace-nowrap">
               <i data-lucide="user-round" class="w-4 h-4"></i>
-              <span id="auth-button-label">Login</span>
+              <span id="auth-button-label" class="max-w-[96px] sm:max-w-[160px] truncate">Login</span>
               <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
             </button>
 
             <div id="account-dropdown"
-              class="hidden absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white dark:bg-[#102029] text-slate-700 dark:text-slate-100 shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden z-[70]">
+              class="hidden absolute right-0 top-full mt-2 w-[min(17rem,calc(100vw-1.5rem))] sm:w-64 rounded-2xl bg-white dark:bg-[#102029] text-slate-700 dark:text-slate-100 shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden z-[70]">
               <div class="px-4 py-3 bg-teal-50 dark:bg-[#18313d] border-b border-slate-100 dark:border-slate-700">
                 <p id="dropdown-user-name" class="font-extrabold text-sm truncate">Pengguna</p>
                 <p id="dropdown-user-email" class="text-[11px] text-slate-500 dark:text-slate-300 truncate"></p>
@@ -164,11 +168,7 @@
               </button>
               <button id="menu-my-listings" type="button"
                 class="w-full flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-teal-50 dark:hover:bg-[#18313d] transition text-left">
-                <i data-lucide="package" class="w-4 h-4 text-emerald-600"></i> Barang Jualan Saya
-              </button>
-              <button id="menu-sell-item" type="button"
-                class="w-full flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-teal-50 dark:hover:bg-[#18313d] transition text-left">
-                <i data-lucide="tag" class="w-4 h-4 text-amber-500"></i> Jual / Titip Jual Barang
+                <i data-lucide="store" class="w-4 h-4 text-emerald-600"></i> Toko &amp; Jual Barang Saya
               </button>
               <button id="menu-order-history" type="button"
                 class="w-full flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-teal-50 dark:hover:bg-[#18313d] transition text-left">
@@ -198,7 +198,7 @@
   </header>
 
   <!-- KONTEN UTAMA -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+  <main class="flex-1 w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-5 space-y-5">
 
     <!-- KATEGORI PILIHAN -->
     <section id="category-section"
@@ -313,21 +313,16 @@
 
           <div class="flex items-center gap-2 flex-wrap">
             <button id="btn-my-listings-inline" type="button"
-              class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 transition">
-              <i data-lucide="package" class="w-3.5 h-3.5 text-teal-500"></i>
-              <span>Barang Jualan Saya</span>
-            </button>
-            <button id="btn-sell-banner-inline" type="button"
               class="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/70 hover:bg-teal-100 dark:hover:bg-teal-900 px-3 py-1.5 rounded-lg border border-teal-200 dark:border-teal-800 transition">
-              <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
-              <span>+ Jual / Titip Jual</span>
+              <i data-lucide="store" class="w-3.5 h-3.5"></i>
+              <span>Toko &amp; Jual Barang</span>
             </button>
           </div>
         </div>
       </div>
 
       <!-- Grid Produk -->
-      <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+      <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 lg:gap-5"></div>
 
       <!-- State Kosong -->
       <div id="empty-state"
@@ -360,16 +355,18 @@
           Hapus Riwayat
         </button>
       </div>
-      <div id="recently-viewed-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      <div id="recently-viewed-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4"></div>
     </section>
 
     <!-- PROFIL SINGKAT REFIND COLLECTIVE -->
     <section
       class="rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 dark:from-[#0e2624] dark:via-[#0d2730] dark:to-[#0d2238] border border-teal-200/80 dark:border-teal-800/60 flex flex-col md:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-4">
-        <div class="bg-white rounded-2xl p-2 shadow-sm shrink-0">
+        <a href="https://dhanz25.github.io/ReFind-Collective/" target="_blank" rel="noopener noreferrer"
+          title="Kunjungi Website ReFind Collective"
+          class="bg-white rounded-2xl p-2 shadow-sm shrink-0 hover:scale-105 hover:ring-2 hover:ring-teal-400 transition">
           <img src="assets/refind_logo_clean.png" alt="Refind Collective" class="h-14 w-14 object-contain" />
-        </div>
+        </a>
         <div>
           <span class="text-[11px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Didukung
             oleh ReFind Collective</span>
@@ -422,15 +419,17 @@
   <!-- FOOTER -->
   <footer
     class="mt-10 bg-white dark:bg-[#0c1820] border-t border-teal-100 dark:border-teal-900/50 text-slate-600 dark:text-slate-300">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-8 grid grid-cols-1 md:grid-cols-3 gap-6">
       <div class="space-y-3">
         <div class="flex items-center gap-3">
           <div class="bg-white rounded-xl p-1.5 shadow-sm border border-slate-100">
             <img src="assets/reuse_logo_clean.png" alt="ReUse" class="h-10 w-10 object-contain" />
           </div>
-          <div class="bg-white rounded-xl p-1.5 shadow-sm border border-slate-100">
+          <a href="https://dhanz25.github.io/ReFind-Collective/" target="_blank" rel="noopener noreferrer"
+            title="Kunjungi Website ReFind Collective"
+            class="bg-white rounded-xl p-1.5 shadow-sm border border-slate-100 hover:scale-105 hover:border-teal-400 transition inline-flex">
             <img src="assets/refind_logo_clean.png" alt="ReFind Collective" class="h-10 w-10 object-contain" />
-          </div>
+          </a>
         </div>
         <p class="text-xs leading-relaxed">
           <strong>ReUse</strong> adalah platform jual beli & titip jual barang bekas online dari <strong>ReFind
@@ -442,10 +441,8 @@
         <ul class="text-xs space-y-1.5">
           <li><button type="button" id="footer-btn-catalog"
               class="hover:text-teal-600 dark:hover:text-teal-400 transition">Katalog Barang</button></li>
-          <li><button type="button" id="footer-btn-sell"
-              class="hover:text-teal-600 dark:hover:text-teal-400 transition">Jual / Titip Jual Barang</button></li>
           <li><button type="button" id="footer-btn-my-listings"
-              class="hover:text-teal-600 dark:hover:text-teal-400 transition">Barang Jualan Saya</button></li>
+              class="hover:text-teal-600 dark:hover:text-teal-400 transition">Toko &amp; Jual Barang</button></li>
           <li><button type="button" id="footer-btn-eco"
               class="hover:text-teal-600 dark:hover:text-teal-400 transition">Jejak Hijau (Eco-Tracker)</button></li>
           <li><button type="button" id="footer-btn-company"
@@ -658,6 +655,12 @@
             <i data-lucide="download" class="w-4 h-4"></i>
             <span>Download QR (PNG)</span>
           </button>
+          <button id="btn-modal-copy-qris-url" type="button"
+            class="w-full py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs transition flex items-center justify-center gap-2">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Salin Link QR (untuk Simulator Midtrans)</span>
+          </button>
+          <input id="modal-qris-url-preview" type="text" readonly class="hidden w-full px-2.5 py-1.5 rounded-lg text-[10px] font-mono bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300" />
           <button id="btn-check-qris-status" type="button"
             class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition flex items-center justify-center gap-2">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -952,9 +955,11 @@
       </div>
       <div class="p-6 text-center space-y-4">
         <div class="flex items-center justify-center gap-4">
-          <div class="bg-white rounded-2xl p-2.5 shadow border border-slate-100">
+          <a href="https://dhanz25.github.io/ReFind-Collective/" target="_blank" rel="noopener noreferrer"
+            title="Kunjungi Website ReFind Collective"
+            class="bg-white rounded-2xl p-2.5 shadow border border-slate-100 hover:scale-105 hover:border-teal-400 transition inline-flex">
             <img src="assets/refind_logo_clean.png" alt="Logo ReFind Collective" class="h-20 w-20 object-contain" />
-          </div>
+          </a>
           <div class="text-teal-500 font-extrabold text-xl">×</div>
           <div class="bg-white rounded-2xl p-2.5 shadow border border-slate-100">
             <img src="assets/reuse_logo_clean.png" alt="Logo ReUse" class="h-20 w-20 object-contain" />
@@ -969,6 +974,13 @@
           <strong>ReFind Collective</strong> berkomitmen membangun ekosistem jual beli dan titip jual barang bekas yang
           modern, mudah diakses publik, dan tepercaya melalui <strong>ReUse</strong>.
         </p>
+        <div class="pt-1">
+          <a href="https://dhanz25.github.io/ReFind-Collective/" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-gradient text-white font-bold text-xs sm:text-sm shadow hover:brightness-110 transition">
+            <span>Kunjungi Website ReFind Collective</span>
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -1067,7 +1079,7 @@
   </div>
 
   <!-- TOAST -->
-  <div id="toast-container" class="fixed bottom-28 md:bottom-5 right-5 z-[85] flex flex-col gap-2 pointer-events-none">
+  <div id="toast-container" class="fixed bottom-28 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-full max-w-sm z-[85] flex flex-col gap-2 pointer-events-none">
   </div>
 
   <script>
@@ -1316,10 +1328,10 @@
       buyerServiceFee: 0,
       escrowBankProvider: 'BCA',
       escrowBankNumber: '8801081234567890',
-      escrowBankHolder: 'ReUse Market Indonesia (Rekber)',
+      escrowBankHolder: 'ReUse Market Indonesia',
       escrowEwalletProvider: 'DANA',
       escrowEwalletNumber: '081234567890',
-      escrowEwalletHolder: 'ReUse Market Indonesia (Rekber)'
+      escrowEwalletHolder: 'ReUse Market Indonesia'
     };
 
     async function fetchPlatformSettings() {
@@ -2113,19 +2125,11 @@
       const match = (notif.title + ' ' + notif.desc).match(/RU-\d+/i);
       if (match) {
         const orderCode = match[0].toUpperCase();
-        const order = getAllOrders().find(o => o.code === orderCode);
-        if (order) {
-          const isGw = String(order.payment || '').toLowerCase().includes('midtrans') || String(order.payment || '').toLowerCase().includes('qris');
-          if (isGw && order.paymentStatus !== 'Tervalidasi' && order.status !== 'Dibatalkan' && typeof window.openQrisEdcModal === 'function') {
-            window.openQrisEdcModal(order);
-          } else {
-            openOrderTracking(orderCode);
-          }
-          return;
-        }
+        window.location.href = `pesanan.html?order=${encodeURIComponent(orderCode)}`;
+        return;
       }
-      if (state.currentUser && typeof openOrderHistory === 'function') {
-        openOrderHistory();
+      if (state.currentUser) {
+        window.location.href = 'pesanan.html';
       }
     };
 
@@ -2220,35 +2224,10 @@
         sellType: p.tipe_jual || 'mandiri',
         verified: Boolean(Number(p.terverifikasi)),
         co2Saved: Number(p.hemat_co2 || 6),
+        weightGram: Math.max(100, Number(p.berat_gram || 500)),
         createdAt: Number(p.id_produk),
         image: resolveImageUrl(p.gambar, p.kategori),
-        desc: p.deskripsi || '',
-        sellerPayout: p.seller_payout_number ? {
-          nama_toko: p.seller_store_name || p.nama_penjual || 'Penjual ReUse',
-          metode_pencairan: p.seller_payout_method || 'Bank',
-          provider_pencairan: p.seller_payout_provider || '',
-          nomor_rekening: p.seller_payout_number || '',
-          atas_nama: p.seller_payout_holder || ''
-        } : null,
-        sellerPayoutAccounts: Array.isArray(p.seller_payout_accounts) && p.seller_payout_accounts.length
-          ? p.seller_payout_accounts.map(a => ({
-              id_rekening: a.id_rekening || null,
-              nama_toko: p.seller_store_name || p.nama_penjual || 'Penjual ReUse',
-              metode_pencairan: a.metode_pencairan || 'Bank',
-              provider_pencairan: a.provider_pencairan || '',
-              nomor_rekening: a.nomor_rekening || '',
-              atas_nama: a.atas_nama || p.seller_payout_holder || '',
-              is_utama: Number(a.is_utama) ? 1 : 0
-            }))
-          : (p.seller_payout_number ? [{
-              id_rekening: null,
-              nama_toko: p.seller_store_name || p.nama_penjual || 'Penjual ReUse',
-              metode_pencairan: p.seller_payout_method || 'Bank',
-              provider_pencairan: p.seller_payout_provider || '',
-              nomor_rekening: p.seller_payout_number || '',
-              atas_nama: p.seller_payout_holder || '',
-              is_utama: 1
-            }] : [])
+        desc: p.deskripsi || ''
       };
     }
 
@@ -2569,6 +2548,9 @@
         customer: o.nama_penerima || o.user_name || '-',
         phone: o.no_hp || '-',
         address: o.alamat || '-',
+        latitude: (o.latitude != null && o.longitude != null && !(Math.abs(Number(o.latitude)) < 0.0001 && Math.abs(Number(o.longitude)) < 0.0001)) ? Number(o.latitude) : null,
+        longitude: (o.latitude != null && o.longitude != null && !(Math.abs(Number(o.latitude)) < 0.0001 && Math.abs(Number(o.longitude)) < 0.0001)) ? Number(o.longitude) : null,
+        lokasiPeta: (o.latitude != null && o.longitude != null && !(Math.abs(Number(o.latitude)) < 0.0001 && Math.abs(Number(o.longitude)) < 0.0001)) ? (o.lokasi_peta || '') : '',
         shippingLabel: o.opsi_pengiriman || 'Pengiriman ReUse',
         payment: o.metode_pembayaran || '-',
         paymentStatus: o.status_pembayaran || (String(o.metode_pembayaran || '').toUpperCase().includes('COD') ? 'COD' : 'Belum Bayar'),
@@ -2577,6 +2559,7 @@
         approvalCode: o.approval_code || null,
         qrisExpiresAt: o.qris_expires_at ? new Date(o.qris_expires_at).getTime() : null,
         midtransUrl: o.midtrans_url || null,
+        qrisUrl: o.qris_url || null,
         validatedAt: o.divalidasi_pada || null,
         sellerPayouts: Array.isArray(o.seller_payouts) ? o.seller_payouts : [],
         voucherCode: o.kode_voucher || null,
@@ -2587,9 +2570,14 @@
         komisiPlatform: Number(o.komisi_platform || 0),
         danaBersihSeller: Number(o.dana_bersih_seller || 0),
         statusPencairan: o.status_pencairan || 'Menunggu Selesai',
+        dicairkanPada: o.dicairkan_pada || null,
         irisReferenceNo: o.iris_reference_no || null,
         irisStatus: o.iris_status || null,
         irisError: o.iris_error || null,
+        trackingTimeline: o.tracking_timeline || null,
+        trackingStage: Number(o.tracking_stage ?? -1),
+        trackingArrived: Boolean(o.tracking_arrived),
+        trackingSimEnabled: Boolean(o.tracking_sim_enabled),
         items: (o.items || []).map(it => ({
           productId: String(it.id_produk),
           title: it.nama_barang,
@@ -2683,7 +2671,7 @@
         return '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Pembayaran Tervalidasi</span>';
       }
       if (ps === 'Menunggu Validasi') {
-        return '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Menunggu Verifikasi Admin Rekber</span>';
+        return '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Menunggu Verifikasi Admin</span>';
       }
       if (ps === 'Ditolak') {
         return '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">Bukti Ditolak</span>';
@@ -2701,6 +2689,23 @@
       return '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">Belum Upload Bukti</span>';
     }
 
+    function formatPaymentDeadlineInfo(order) {
+      if (!order || !order.qrisExpiresAt) return '';
+      const diffMs = Number(order.qrisExpiresAt) - Date.now();
+      const deadlineLabel = new Date(order.qrisExpiresAt).toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      if (diffMs <= 0) return `Lewat batas waktu (${deadlineLabel} WIB)`;
+      const totalMins = Math.floor(diffMs / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      const remText = hrs > 0 ? `${hrs} jam ${mins} mnt` : `${Math.max(1, mins)} mnt`;
+      return `${deadlineLabel} WIB (sisa ± ${remText})`;
+    }
+
     function formatTransferDestinationsHtml(payouts = [], paymentMethod = '') {
       const pmLower = String(paymentMethod || '').toLowerCase();
       const isEwallet = pmLower.includes('e-wallet');
@@ -2711,14 +2716,14 @@
         ? (platformSettings.escrowEwalletNumber || '081234567890')
         : (platformSettings.escrowBankNumber || '8801081234567890');
       const holder = isEwallet
-        ? (platformSettings.escrowEwalletHolder || 'ReUse Market Indonesia (Rekber)')
-        : (platformSettings.escrowBankHolder || 'ReUse Market Indonesia (Rekber)');
+        ? (platformSettings.escrowEwalletHolder || 'ReUse Market Indonesia')
+        : (platformSettings.escrowBankHolder || 'ReUse Market Indonesia');
 
       return `
         <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 space-y-1 text-xs">
           <div class="text-[11px] font-bold text-teal-700 dark:text-teal-300 flex items-center gap-1.5">
             <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-            <span>Rekening Resmi Rekber (Admin ReUse Market)</span>
+            <span>Rekening Resmi ReUse Market</span>
           </div>
           <div class="font-extrabold text-teal-700 dark:text-teal-300">${escapeHtml(provider)}: <span class="font-mono">${escapeHtml(number)}</span></div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400">a.n. ${escapeHtml(holder)}</div>
@@ -2866,15 +2871,20 @@
         }
         try {
           const dbStatus = nextStep.status === 'Pesanan Selesai' ? 'Selesai' : nextStep.status;
-          await apiRequest(`/orders/${order.id_pesanan}/status`, {
+          const res = await apiRequest(`/orders/${order.id_pesanan}/status`, {
             method: 'PATCH',
             body: { status_pesanan: dbStatus }
           });
-          await fetchOrdersFromDB();
+          await Promise.all([fetchOrdersFromDB(), fetchNotificationsFromDB()]);
           renderOrderHistory();
           openOrderTracking(orderCode);
-          pushNotification(`Update ${orderCode}`, `Status pesanan kini: ${nextStep.status}.`, 'truck');
-          showToast(`Status pesanan diperbarui: ${nextStep.status}`);
+          if (res?.iris_payout?.ok) {
+            pushNotification(`Pesanan ${orderCode} Selesai`, `Pesanan diterima. Dana penjual cair otomatis (${res.iris_payout.reference_no || 'Iris'}).`, 'check-circle');
+            showToast(res.message || `Pesanan selesai! Dana cair ke penjual (${res.iris_payout.reference_no}).`);
+          } else {
+            pushNotification(`Update ${orderCode}`, `Status pesanan kini: ${nextStep.status}.`, 'truck');
+            showToast(`Status pesanan diperbarui: ${nextStep.status}`);
+          }
           return;
         } catch (err) {
           showToast(err.message, 'warn');
@@ -2906,205 +2916,21 @@
       showToast(`Status pesanan diperbarui: ${nextStep.status}`);
     }
 
+    let activeOrderTrackPollTimer = null;
+    function stopTrackingLivePoll() {
+      if (activeOrderTrackPollTimer) {
+        clearTimeout(activeOrderTrackPollTimer);
+        activeOrderTrackPollTimer = null;
+      }
+    }
+
     function openOrderTracking(orderCode) {
-      const order = getAllOrders().find(o => o.code === orderCode);
-      if (!order) return;
-
-      document.getElementById('tracking-order-code').textContent = order.noResi
-        ? `${order.code} • ${order.kurir || 'Kurir'} Resi: ${order.noResi}`
-        : `${order.code} • Resi: ${order.trackingNumber || ('RFD-' + order.code.replace('RU-', ''))}`;
-
-      const isCod = order.paymentStatus === 'COD' || String(order.payment || '').toUpperCase().includes('COD');
-      const isMidtrans = String(order.payment || '').toLowerCase().includes('midtrans') || String(order.payment || '').toLowerCase().includes('qris');
-      const isTransferUnpaid = !isCod && order.paymentStatus !== 'Tervalidasi';
-      const proofUrl = order.paymentProof ? resolveImageUrl(order.paymentProof) : '';
-
-      const defaultStages = isCod
-        ? [
-            { key: 'Menunggu diproses', title: 'Pesanan Dibuat', desc: `Pesanan masuk dengan metode ${order.payment}.` },
-            { key: 'Dikonfirmasi & Dikemas', title: 'Dikonfirmasi & Dikemas', desc: 'Barang lolos pengecekan dan sedang dikemas.' },
-            { key: 'Dalam Pengiriman', title: 'Dalam Pengiriman', desc: 'Paket sedang dalam perjalanan ke alamat tujuan.' },
-            { key: 'Pesanan Selesai', title: 'Pesanan Selesai', desc: 'Paket telah diterima pembeli.' }
-          ]
-        : (isMidtrans
-            ? [
-                { key: 'Menunggu Pembayaran', title: 'Menunggu Pembayaran Midtrans', desc: 'Selesaikan pembayaran via Payment Gateway Midtrans.' },
-                { key: 'Diproses', title: 'Pembayaran Terkonfirmasi', desc: 'Midtrans mengonfirmasi pembayaran secara otomatis.' },
-                { key: 'Dikonfirmasi & Dikemas', title: 'Dikonfirmasi & Dikemas', desc: 'Barang sedang dikemas oleh penjual.' },
-                { key: 'Dalam Pengiriman', title: 'Dalam Pengiriman', desc: 'Paket sedang dalam perjalanan ke alamat tujuan.' },
-                { key: 'Pesanan Selesai', title: 'Pesanan Selesai', desc: 'Paket telah diterima pembeli.' }
-              ]
-            : [
-                { key: 'Menunggu Pembayaran', title: 'Menunggu Pembayaran', desc: 'Transfer ke Rekening Resmi Rekber Admin & unggah bukti transfer.' },
-                { key: 'Menunggu Validasi Pembayaran', title: 'Verifikasi Admin Rekber', desc: 'Admin memverifikasi dana masuk di rekening Rekber.' },
-                { key: 'Diproses', title: 'Dana Aman di Rekber', desc: 'Pembayaran tervalidasi Admin, penjual menyiapkan barang.' },
-                { key: 'Dikonfirmasi & Dikemas', title: 'Dikonfirmasi & Dikemas', desc: 'Barang dikemas oleh penjual.' },
-                { key: 'Dalam Pengiriman', title: 'Dalam Pengiriman', desc: 'Paket dikirim ke kurir beserta nomor resi.' },
-                { key: 'Pesanan Selesai', title: 'Pesanan Selesai', desc: 'Paket diterima pembeli & dana Rekber dicairkan ke penjual.' }
-              ]);
-
-      const completedLogs = Array.isArray(order.timeline) && order.timeline.length
-        ? order.timeline
-        : [{ step: order.status, desc: `Metode: ${order.payment} • Status Pembayaran: ${order.paymentStatus || '-'}`, time: order.date, done: true }];
-
-      const activeStageIndex = defaultStages.findIndex(s => s.key === order.status);
-      const isCancelled = order.status === 'Dibatalkan';
-
-      const body = document.getElementById('order-tracking-body');
-      body.innerHTML = `
-        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#132631] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">Status Terkini</div>
-            <div class="text-sm font-extrabold mt-0.5">${escapeHtml(order.status)}</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${getPaymentStatusBadge(order)}
-            <span class="px-3 py-1 rounded-full text-xs font-extrabold ${getOrderStatusBadgeClass(order.status)}">${escapeHtml(order.status)}</span>
-          </div>
-        </div>
-
-        ${!isCod && !isCancelled && isMidtrans ? `
-          <div class="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold text-indigo-800 dark:text-indigo-200">Payment Gateway Midtrans</span>
-              ${getPaymentStatusBadge(order)}
-            </div>
-            ${order.paymentStatus === 'Tervalidasi'
-              ? `<p class="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">Pembayaran telah terkonfirmasi otomatis${order.approvalCode ? ` (${escapeHtml(order.approvalCode)})` : ''}.</p>`
-              : `<p class="text-[11px] text-slate-600 dark:text-slate-300">Selesaikan pembayaran via halaman Midtrans, lalu klik <strong>Cek Status Midtrans</strong>.</p>`}
-          </div>
-        ` : ''}
-
-        ${!isCod && !isMidtrans && !isCancelled ? `
-          <div class="p-3.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-2.5 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold text-teal-800 dark:text-teal-200">Informasi Pembayaran Transfer</span>
-              ${getPaymentStatusBadge(order)}
-            </div>
-            ${order.paymentStatus === 'Ditolak' && order.paymentNote ? `
-              <div class="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px]">
-                <strong>Alasan penolakan Admin Rekber:</strong> ${escapeHtml(order.paymentNote)}
-              </div>
-            ` : ''}
-            ${order.paymentStatus === 'Belum Bayar' || order.paymentStatus === 'Ditolak' ? `
-              <div class="space-y-1.5">
-                <div class="text-[11px] text-slate-600 dark:text-slate-300">Silakan transfer <strong>${formatRp(order.total)}</strong> ke rekening berikut, lalu kirim bukti pembayaran:</div>
-                ${formatTransferDestinationsHtml(order.sellerPayouts, order.payment)}
-              </div>
-            ` : ''}
-            ${proofUrl ? `
-              <div class="flex items-center gap-3 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                <a href="${escapeHtml(proofUrl)}" target="_blank" rel="noopener">
-                  <img src="${escapeHtml(proofUrl)}" alt="Bukti Transfer" class="w-14 h-14 rounded-lg object-cover border border-slate-200" />
-                </a>
-                <div class="min-w-0 flex-1">
-                  <div class="font-bold text-[11px]">Bukti Pembayaran Terkirim</div>
-                  ${order.paymentNote && order.paymentStatus !== 'Ditolak' ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(order.paymentNote)}</div>` : ''}
-                  <a href="${escapeHtml(proofUrl)}" target="_blank" rel="noopener" class="text-[11px] font-bold text-teal-600 hover:underline">Lihat gambar penuh</a>
-                </div>
-              </div>
-            ` : ''}
-          </div>
-        ` : ''}
-
-        <div class="space-y-3">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Riwayat Pelacakan</h3>
-          <ol class="relative border-l-2 border-teal-200 dark:border-teal-800 ml-2.5 space-y-4">
-            ${completedLogs.map((log, i) => `
-              <li class="ml-4">
-                <span class="absolute -left-[9px] w-4 h-4 rounded-full flex items-center justify-center ${log.cancelled ? 'bg-rose-500' : (i === completedLogs.length - 1 ? 'bg-teal-500 ring-4 ring-teal-500/20' : 'bg-emerald-500')
-        }">
-                  <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-                </span>
-                <div class="text-xs font-extrabold ${log.cancelled ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${escapeHtml(log.step)}</div>
-                <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtml(log.desc)}</p>
-                <span class="text-[10px] text-slate-400">${escapeHtml(log.time)}</span>
-              </li>
-            `).join('')}
-
-            ${!isCancelled ? defaultStages.slice(Math.max(activeStageIndex + 1, 1)).map(st => `
-              <li class="ml-4 opacity-50">
-                <span class="absolute -left-[9px] w-4 h-4 rounded-full bg-slate-300 dark:bg-slate-700 border-2 border-white dark:border-[#102029]"></span>
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">${st.title}</div>
-                <p class="text-[11px] text-slate-400">${st.desc}</p>
-              </li>
-            `).join('') : ''}
-          </ol>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#132631] border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-          <div class="font-extrabold text-slate-700 dark:text-slate-200">Detail Pengiriman</div>
-          <div class="text-slate-600 dark:text-slate-300"><strong>Penerima:</strong> ${escapeHtml(order.customer)} (${escapeHtml(order.phone)})</div>
-          <div class="text-slate-600 dark:text-slate-300"><strong>Alamat:</strong> ${escapeHtml(order.address)}</div>
-          <div class="text-slate-600 dark:text-slate-300"><strong>Opsi Kirim:</strong> ${escapeHtml(order.shippingLabel || 'Pengiriman Standar')}${order.noResi ? ` (${escapeHtml(order.kurir || 'Kurir')} • Resi: <span class="font-mono font-bold text-teal-600 dark:text-teal-400">${escapeHtml(order.noResi)}</span>)` : ''}</div>
-          <div class="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1">
-            ${order.items.map(it => `
-              <div class="flex justify-between">
-                <span>${escapeHtml(it.title)} × ${it.qty}</span>
-                <strong>${formatRp(it.price * it.qty)}</strong>
-              </div>
-            `).join('')}
-            ${order.ongkosKirim > 0 ? `
-              <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                <span>Ongkos Kirim</span>
-                <strong>${formatRp(order.ongkosKirim)}</strong>
-              </div>
-            ` : ''}
-            ${order.biayaLayanan > 0 ? `
-              <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                <span>Biaya Layanan Rekber</span>
-                <strong>${formatRp(order.biayaLayanan)}</strong>
-              </div>
-            ` : ''}
-            ${order.discount > 0 ? `
-              <div class="flex justify-between text-emerald-600 dark:text-emerald-400">
-                <span>Diskon Voucher (${escapeHtml(order.voucherCode || 'PROMO')})</span>
-                <strong>-${formatRp(order.discount)}</strong>
-              </div>
-            ` : ''}
-            <div class="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700 font-extrabold text-orange-600 dark:text-amber-400">
-              <span>Total (${escapeHtml(order.payment)})</span>
-              <span>${formatRp(order.total)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-          ${canCancelOrder(order) ? `
-            <button type="button" data-cancel-order="${order.code}" class="px-3.5 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs transition">
-              Batalkan Pesanan
-            </button>
-          ` : ''}
-          ${!isCancelled && order.id_pesanan && isMidtrans && order.paymentStatus !== 'Tervalidasi' ? `
-            <button type="button" data-midtrans-pay="${order.code}" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs shadow transition inline-flex items-center gap-1.5">
-              <i data-lucide="qr-code" class="w-4 h-4"></i>
-              Tampilkan QRIS
-            </button>
-            <button type="button" data-midtrans-check="${order.code}" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-teal-100 dark:hover:bg-teal-950 font-bold text-xs shadow transition">
-              Cek Status
-            </button>
-          ` : ''}
-          ${!isCancelled && order.id_pesanan && !isCod && !isMidtrans && (order.paymentStatus === 'Belum Bayar' || order.paymentStatus === 'Ditolak' || order.paymentStatus === 'Menunggu Validasi') ? `
-            <button type="button" data-upload-proof="${order.code}" class="px-4 py-2 rounded-xl bg-warm-gradient text-slate-950 font-extrabold text-xs shadow hover:brightness-105 transition inline-flex items-center gap-1.5">
-              <i data-lucide="upload" class="w-4 h-4"></i>
-              ${order.paymentStatus === 'Belum Bayar' ? 'Kirim Bukti Pembayaran' : (order.paymentStatus === 'Ditolak' ? 'Kirim Ulang Bukti' : 'Ganti Bukti Transfer')}
-            </button>
-          ` : ''}
-          ${!isCancelled && order.status === 'Dalam Pengiriman' && !isTransferUnpaid ? `
-            <button type="button" data-advance-order="${order.code}" class="px-4 py-2 rounded-xl bg-brand-gradient text-white font-bold text-xs shadow hover:brightness-110 transition">
-              Konfirmasi Pesanan Diterima
-            </button>
-          ` : ''}
-          ${order.status === 'Pesanan Selesai' ? (
-          order.reviewed
-            ? `<span class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-4 h-4"></i> Ulasan Terkirim (${order.reviewRating}/5)</span>`
-            : `<button type="button" data-open-review="${order.code}" class="px-4 py-2 rounded-xl bg-warm-gradient text-slate-950 font-extrabold text-xs shadow hover:brightness-105 transition inline-flex items-center gap-1.5"><i data-lucide="star" class="w-4 h-4"></i> Beri Ulasan</button>`
-        ) : ''}
-        </div>
-      `;
-
-      document.getElementById('order-tracking-modal').classList.remove('hidden');
-      lucide.createIcons();
+      stopTrackingLivePoll();
+      if (!orderCode) {
+        window.location.href = 'pesanan.html';
+        return;
+      }
+      window.location.href = `pesanan.html?order=${encodeURIComponent(orderCode)}`;
     }
 
     function renderOrderHistory() {
@@ -3160,7 +2986,19 @@
               <span class="text-slate-500 dark:text-slate-400">Pembayaran: ${order.payment}${order.voucherCode ? ` · Voucher ${order.voucherCode}` : ''}</span>
               <strong class="text-orange-600 dark:text-amber-400">${formatRp(order.total)}</strong>
             </div>
+            ${(needsProof || needsMidtransPay) && order.qrisExpiresAt ? `
+              <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>Batas waktu bayar: ${escapeHtml(formatPaymentDeadlineInfo(order))}</span>
+              </div>
+            ` : ''}
             <div class="text-[11px] text-slate-500 dark:text-slate-400">Penerima: ${order.customer} · ${order.phone}</div>
+            ${order.status === 'Dalam Pengiriman' && order.trackingTimeline?.steps ? `
+              <div class="px-2.5 py-1.5 rounded-lg ${order.trackingArrived ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200' : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200'} border text-[11px] font-semibold flex flex-wrap items-center justify-between gap-1.5">
+                <span>${escapeHtml(order.trackingTimeline.steps.find(s => Number(s.stage) === Number(order.trackingTimeline.current_stage))?.title || 'Dalam Pengiriman')}</span>
+                ${order.noResi ? `<span class="font-mono text-[10px]">${escapeHtml(order.kurir || 'Kurir')}: ${escapeHtml(order.noResi)}</span>` : ''}
+              </div>
+            ` : ''}
             <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-end gap-2">
               ${canCancelOrder(order) ? `
                 <button type="button" data-cancel-order="${order.code}" class="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] font-bold transition">
@@ -3187,6 +3025,11 @@
               ? `<span class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[11px] font-bold">★ ${order.reviewRating}/5 Diulas</span>`
               : `<button type="button" data-open-review="${order.code}" class="px-3 py-1.5 rounded-lg bg-warm-gradient text-slate-950 text-[11px] font-extrabold transition">Beri Ulasan</button>`
           ) : ''}
+              ${order.status === 'Dalam Pengiriman' && (order.paymentStatus === 'COD' || order.paymentStatus === 'Tervalidasi') ? `
+                <button type="button" data-advance-order="${order.code}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold transition">
+                  Pesanan Diterima
+                </button>
+              ` : ''}
               <button type="button" data-track-order="${order.code}" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold inline-flex items-center gap-1 transition">
                 <i data-lucide="truck" class="w-3.5 h-3.5"></i>
                 <span>Lacak Detail</span>
@@ -3205,10 +3048,7 @@
         openAuthModal('login');
         return;
       }
-      await fetchOrdersFromDB();
-      renderOrderHistory();
-      document.getElementById('order-history-modal').classList.remove('hidden');
-      lucide.createIcons();
+      window.location.href = 'pesanan.html';
     }
 
     // ==================== AUTH DATABASE (db_reuse.pengguna) ====================
@@ -3468,7 +3308,7 @@
           : 0;
         const badgeHtml = p.verified
           ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-teal-600/95 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm"><i data-lucide="shield-check" class="w-3 h-3"></i> Terverifikasi</span>`
-          : `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm"><i data-lucide="store" class="w-3 h-3"></i> Rekber Aman</span>`;
+          : `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm"><i data-lucide="store" class="w-3 h-3"></i> Penjual Komunitas</span>`;
 
         return `
           <article class="group bg-white dark:bg-[#102029] rounded-2xl overflow-hidden shadow-sm hover:shadow-lg border ${isCompared ? 'border-teal-500 ring-2 ring-teal-400/40' : 'border-slate-200/80 dark:border-teal-900/50 hover:border-teal-400 dark:hover:border-teal-500'} transition flex flex-col">
@@ -3665,9 +3505,10 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200">${p.category}</span>
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200">Kondisi ${p.condition}%</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Berat ${p.weightGram || 500} gr</span>
                 ${p.verified
-          ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 dark:bg-sky-900 text-sky-800 dark:text-sky-200">Penjual Terverifikasi • Rekber Aman</span>`
-          : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200">Penjual Komunitas • Rekber Aman</span>`}
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 dark:bg-sky-900 text-sky-800 dark:text-sky-200">Penjual Terverifikasi</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200">Penjual Komunitas</span>`}
               </div>
 
               <h3 class="text-lg font-extrabold leading-snug">${p.title}</h3>
@@ -3971,16 +3812,15 @@
         openMyListingsModal();
       });
 
-      document.getElementById('menu-sell-item')?.addEventListener('click', () => {
-        accountDropdown.classList.add('hidden');
-        document.getElementById('btn-auth').setAttribute('aria-expanded', 'false');
-        openSellModal();
-      });
-
       document.getElementById('menu-order-history')?.addEventListener('click', () => {
         accountDropdown.classList.add('hidden');
         document.getElementById('btn-auth').setAttribute('aria-expanded', 'false');
-        openOrderHistory();
+        if (!state.currentUser) {
+          showToast('Login terlebih dahulu untuk melihat riwayat pesanan.', 'warn');
+          openAuthModal('login');
+          return;
+        }
+        window.location.href = 'pesanan.html';
       });
 
       document.getElementById('menu-wishlist')?.addEventListener('click', () => {
@@ -4066,12 +3906,12 @@
       });
 
       // Trigger buka modal Jual / Titip Jual
-      ['btn-open-sell', 'btn-sell-banner-inline', 'btn-open-sell-footer-cta', 'footer-btn-sell', 'mob-nav-sell'].forEach(id => {
+      ['btn-open-sell', 'btn-open-sell-footer-cta', 'mob-nav-sell'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('click', openSellModal);
       });
 
-      // Trigger buka modal Barang Jualan Saya
+      // Trigger buka Seller Center (Toko & Barang Jualan)
       ['btn-my-listings-inline', 'footer-btn-my-listings'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('click', openMyListingsModal);
@@ -4601,6 +4441,27 @@
           return;
         }
 
+        const simTrackBtn = e.target.closest('[data-sim-order-track]');
+        if (simTrackBtn) {
+          const orderId = Number(simTrackBtn.dataset.simOrderTrack);
+          const orderCode = simTrackBtn.dataset.simCode;
+          const action = simTrackBtn.dataset.simAction === 'deliver' ? 'deliver' : 'next';
+          simTrackBtn.disabled = true;
+          apiRequest(`/orders/${orderId}/simulate-delivery`, {
+            method: 'POST',
+            body: { action }
+          }).then(async (res) => {
+            await Promise.all([fetchOrdersFromDB(), fetchNotificationsFromDB()]);
+            renderOrderHistory();
+            openOrderTracking(orderCode);
+            showToast(res?.message || 'Status pengiriman kurir diperbarui!');
+          }).catch(err => {
+            showToast('Gagal simulasi kurir: ' + err.message, 'warn');
+            simTrackBtn.disabled = false;
+          });
+          return;
+        }
+
         const advanceBtn = e.target.closest('[data-advance-order]');
         if (advanceBtn) {
           advanceOrderStatus(advanceBtn.dataset.advanceOrder);
@@ -4769,11 +4630,9 @@
         const dlBtn = document.getElementById('btn-modal-download-qr');
         const actionsWrap = document.getElementById('qris-edc-actions');
 
-        const payoutInfo = Array.isArray(order.sellerPayouts) && order.sellerPayouts[0] ? order.sellerPayouts[0] : null;
-        const storeUpper = (payoutInfo?.nama_toko || 'REUSE MART').toUpperCase();
         const merchantTitleEl = document.getElementById('qris-merchant-title');
         const merchantHintEl = document.getElementById('qris-merchant-hint');
-        if (merchantTitleEl) merchantTitleEl.textContent = `${storeUpper} • QRIS`;
+        if (merchantTitleEl) merchantTitleEl.textContent = 'REUSE MARKET • QRIS';
         if (merchantHintEl) {
           merchantHintEl.innerHTML = `Scan QRIS di atas senilai <strong>${formatRp(order.total)}</strong> atau unduh gambar QR untuk dibayar sebelum batas waktu habis.`;
         }
@@ -4827,6 +4686,53 @@
             } finally {
               dlBtn.disabled = false;
               dlBtn.innerHTML = orig;
+              lucide.createIcons();
+            }
+          };
+        }
+
+        const copyQrUrlBtn = document.getElementById('btn-modal-copy-qris-url');
+        const qrUrlPreview = document.getElementById('modal-qris-url-preview');
+        if (qrUrlPreview) {
+          qrUrlPreview.value = order.qrisUrl || '';
+          qrUrlPreview.classList.toggle('hidden', !order.qrisUrl);
+        }
+        if (copyQrUrlBtn) {
+          copyQrUrlBtn.disabled = false;
+          copyQrUrlBtn.onclick = async () => {
+            const orig = copyQrUrlBtn.innerHTML;
+            copyQrUrlBtn.disabled = true;
+            copyQrUrlBtn.textContent = 'Mengambil Link QR...';
+            try {
+              let qrLink = order.qrisUrl || '';
+              if (!qrLink) {
+                const qrRes = await apiRequest('/payment/midtrans/qris', {
+                  method: 'POST',
+                  body: {
+                    order_id: order.code,
+                    gross_amount: order.total,
+                    customer_name: order.customer || state.currentUser?.name || 'Pembeli ReUse',
+                    customer_email: order.email || state.currentUser?.email || 'pembeli@reuse.id',
+                    customer_phone: order.phone || ''
+                  }
+                });
+                qrLink = qrRes.qris_url || '';
+                order.qrisUrl = qrLink;
+              }
+              if (!qrLink) throw new Error('Link QRIS Midtrans belum tersedia.');
+              if (qrUrlPreview) {
+                qrUrlPreview.value = qrLink;
+                qrUrlPreview.classList.remove('hidden');
+              }
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(qrLink).catch(() => {});
+              }
+              showToast('Link QR disalin! Tempel ke "QR Code Image Url" di simulator.sandbox.midtrans.com');
+            } catch (err) {
+              showToast(err.message, 'warn');
+            } finally {
+              copyQrUrlBtn.disabled = false;
+              copyQrUrlBtn.innerHTML = orig;
               lucide.createIcons();
             }
           };
@@ -5007,8 +4913,8 @@
           if (!document.getElementById('order-tracking-modal').classList.contains('hidden')) {
             openOrderTracking(orderCode);
           }
-          pushNotification('Bukti Pembayaran Terkirim', `Bukti transfer untuk ${orderCode} menunggu verifikasi Admin Rekber.`, 'receipt');
-          showToast(`Bukti pembayaran ${orderCode} terkirim ke Admin Rekber! Menunggu verifikasi.`);
+          pushNotification('Bukti Pembayaran Terkirim', `Bukti transfer untuk ${orderCode} menunggu verifikasi Admin ReUse Market.`, 'receipt');
+          showToast(`Bukti pembayaran ${orderCode} terkirim! Menunggu verifikasi Admin.`);
         } catch (err) {
           showToast('Gagal mengunggah bukti: ' + err.message, 'warn');
         } finally {
@@ -5032,7 +4938,6 @@
       });
 
       const openCompany = () => document.getElementById('company-modal').classList.remove('hidden');
-      document.getElementById('btn-open-company-top')?.addEventListener('click', openCompany);
       document.getElementById('btn-open-company-banner')?.addEventListener('click', openCompany);
       document.getElementById('footer-btn-company')?.addEventListener('click', openCompany);
       document.getElementById('close-company-modal')?.addEventListener('click', () => {
@@ -5043,6 +4948,7 @@
         document.getElementById(id)?.addEventListener('click', (e) => {
           if (e.target.id === id) {
             if (id === 'qris-edc-modal') stopActiveQrisIntervals();
+            if (id === 'order-tracking-modal') stopTrackingLivePoll();
             document.getElementById(id).classList.add('hidden');
           }
         });
@@ -5068,10 +4974,8 @@
 
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('orders') === '1' && state.currentUser) {
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState({}, '', window.location.pathname);
-        }
-        openOrderHistory();
+        window.location.replace('pesanan.html');
+        return;
       }
     });
   </script>
